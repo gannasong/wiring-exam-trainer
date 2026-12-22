@@ -5,7 +5,9 @@ import { prompts } from './prompts.mjs'
 
 const { chromium, webkit, devices } = await import(process.env.TRAINER_PLAYWRIGHT)
 const target = process.env.TRAINER_TARGET ?? 'index.html'
-const url = target.startsWith('https:') ? new URL(target).href : pathToFileURL(resolve(target)).href
+const location = target.startsWith('https:') ? new URL(target) : pathToFileURL(resolve(target))
+assert.ok(!location.username && !location.password && !location.hash, 'Use a document URL without credentials or a fragment')
+const url = location.href
 const seeds = [66, 24301]
 const key = (a, b) => [a, b].sort().join('-')
 const alternatives = ['14', '12', '14', '12', '14', '34']
@@ -37,8 +39,12 @@ async function isolatedContext(browser, options, seed) {
       }
       return route.fulfill({ response })
     }
-    blocked.push(request.url())
+    blocked.push('unexpected HTTP request')
     return route.abort()
+  })
+  await context.routeWebSocket(/.*/, socket => {
+    blocked.push('unexpected WebSocket connection')
+    return socket.close()
   })
   await context.addInitScript(seed => {
     Math.random = () => {
@@ -102,6 +108,11 @@ async function traceQuestion(page, touch, question, seed, trace) {
   const fixedExpected = ['12-13', '22-23', ...([3, 6].includes(question) ? ['32-33'] : [])]
   await page.locator('#pick').selectOption(String(question))
   assert.deepEqual(await page.locator('#attempt .prompt li').allTextContents(), prompts[question - 1])
+  const pole = page.locator('#attempt svg')
+  const labels = await pole.locator('text.pole-label:is(.la-top,.la-bottom,.cos-top,.cos-bottom)').allTextContents()
+  assert.ok(labels.length > 0 && labels.every(label => label.trim() === ''), 'LA/COS labels appear in the diagram')
+  assert.equal(await pole.locator('.pole-base path[d="M4 260C13 260 10 244 20 244C28 244 25 253 32 253"]').count(), 0,
+    'the original black LA/COS jumper must not be in the empty pole')
   const originalFixed = await fixed.evaluateAll(nodes => nodes.map(node => node.outerHTML))
   assert.equal(originalFixed.length, fixedExpected.length + ([3, 6].includes(question) ? 6 : 0))
   const supplied = prefilledFor(question)
@@ -152,6 +163,7 @@ async function traceQuestion(page, touch, question, seed, trace) {
     replace(edges.filter(edge => edge !== '11-21'))
   })
   await step('undo list deletion', undo)
+  if (question === 1) await step('nearest overlapping wire gets the pointer hit', () => checkOverlap(page, touch, control))
   await wireConfirmation(page, touch, control, geometry, step, () => {
     replace(edges.filter(edge => edge !== '11-14'))
   })
@@ -223,6 +235,36 @@ async function checkViewport(page, act) {
   }
   await act('zoom', 'full')
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+}
+
+async function checkOverlap(page, touch, control) {
+  const hit = control('select-wire', '11-14')
+  await hit.evaluate(path => path.scrollIntoView({ block: 'center', inline: 'center' }))
+  const point = await hit.evaluate(path => {
+    const style = getComputedStyle(path)
+    if (parseFloat(style.strokeWidth) !== 44 || style.vectorEffect !== 'non-scaling-stroke') return null
+    const other = path.closest('svg').querySelector('.hit-wire[data-value="11-21"]')
+    const screenPoint = (wire, length) => {
+      const { x, y } = wire.getPointAtLength(length)
+      return new DOMPoint(x, y).matrixTransform(wire.getScreenCTM())
+    }
+    const otherLength = other.getTotalLength()
+    const otherPoints = Array.from({ length: 201 }, (_, i) => screenPoint(other, otherLength * i / 200))
+    const length = path.getTotalLength()
+    for (let step = 10; step < 90; step++) {
+      const { x, y } = screenPoint(path, length * step / 100)
+      if (otherPoints.some(p => Math.hypot(p.x - x, p.y - y) < 6)) continue
+      const elements = document.elementsFromPoint(x, y)
+      if (elements[0]?.dataset.value === '11-21' && elements.includes(path)) return { x, y }
+    }
+    return null
+  })
+  assert.ok(point, 'the 44px hit areas must overlap along the intended wire')
+  await (touch ? page.touchscreen.tap(point.x, point.y) : page.mouse.click(point.x, point.y))
+  assert.equal(await control('confirm-wire', '11-14').count(), 1)
+  assert.equal(await control('confirm-wire', '11-21').count(), 0)
+  await page.keyboard.press('Escape')
+  assert.equal(await control('confirm-wire', '11-14').count(), 0)
 }
 
 async function wireConfirmation(page, touch, control, geometry, step, remove) {

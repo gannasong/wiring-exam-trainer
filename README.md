@@ -26,10 +26,10 @@ In the repository's **Settings → Pages**, choose **Deploy from a branch**, sel
 
 ## Verification
 
-Run the domain fixtures with Node.js.
+Run the grading fixtures and finite-domain checks with Node.js.
 
 ```sh
-node --test tests/grading.test.mjs
+node --test
 ```
 
 The browser check uses Chromium and iPhone-emulated WebKit in fresh isolated contexts with external requests blocked and offline mode during practice. Install Playwright and its engines into a temporary directory outside the checkout, then run the test from the checkout.
@@ -43,4 +43,22 @@ PLAYWRIGHT_BROWSERS_PATH="$trainer_tmp/browsers" \
   TRAINER_SHOTS="$trainer_tmp" node tests/browser.mjs
 ```
 
-Set `TRAINER_TARGET` to the path of an offline HTML file or the exact HTTPS URL of the document to test another copy. For HTTPS, the test permits navigation to that document and blocks other HTTP requests.
+Run the seeded wiring journeys against the same browsers.
+
+```sh
+PLAYWRIGHT_BROWSERS_PATH="$trainer_tmp/browsers" \
+  TRAINER_PLAYWRIGHT="$trainer_tmp/node_modules/playwright/index.mjs" \
+  node tests/browser-properties.mjs
+```
+
+Both browser suites accept `TRAINER_TARGET` as the path of an offline HTML file or the exact HTTPS URL of the document. For HTTPS, the suites permit navigation to that document and block other HTTP requests.
+
+To compare startup, grading and SVG rerender timings with the pre-hardening version, use the same browser binaries and the same 294-case grading fixture on both sides.
+
+```sh
+git show 3bd1eec:index.html > "$trainer_tmp/base.html"
+git show 3bd1eec:tests/grading.test.mjs > "$trainer_tmp/grading.test.mjs"
+PLAYWRIGHT_BROWSERS_PATH="$trainer_tmp/browsers" \
+  TRAINER_PLAYWRIGHT="$trainer_tmp/node_modules/playwright/index.mjs" \
+  node tests/benchmark.mjs "$trainer_tmp/base.html" index.html "$trainer_tmp/grading.test.mjs"
+```

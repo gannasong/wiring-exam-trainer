@@ -71,14 +71,18 @@ function nodeSample(suiteFile, html) {
 }
 
 async function browserSample(browser, options, file) {
-  const context = await browser.newContext(options)
+  const context = await browser.newContext({ ...options, serviceWorkers: 'block' })
   try {
     const page = await context.newPage()
     const issues = []
     page.on('pageerror', error => issues.push(error.message))
     await context.route(/^https?:/, route => {
-      issues.push(route.request().url())
+      issues.push('unexpected HTTP request')
       return route.abort()
+    })
+    await context.routeWebSocket(/.*/, socket => {
+      issues.push('unexpected WebSocket connection')
+      return socket.close()
     })
     await page.addInitScript(() => {
       window.renders = []
