@@ -22,6 +22,10 @@ for (const [engine, options] of [
     await page.goto(url)
     assert.equal(await page.locator('#exam-title').textContent(),'盲抽練習')
     assert.equal(await page.locator('#attempt svg [data-wire]').count(),0)
+    await page.evaluate(()=>localStorage.setItem('station3-mastery-v1',JSON.stringify([
+      {attempts:3,passes:2,streak:1,time:90,errors:{lv:1}},
+    ])))
+    await page.reload()
     for (const selector of ['#lesson','#exam','#mastery']) {
       await press('[data-action="tab"][data-value="'+selector.slice(1)+'"]')
       assert.ok(await page.locator(selector).isVisible())
@@ -37,13 +41,21 @@ for (const [engine, options] of [
           await press('[data-action="lesson"][data-value="'+i+'"]')
           assert.equal(await page.locator('#lesson svg [data-wire="system"]').count(),1)
           assert.equal(await page.locator('#lesson svg [data-wire="tank"]').count(),1)
+          assert.equal(await page.locator('#lesson svg [data-sleeve="lv"]').count(),i%2 ? 3 : 4)
+          assert.equal(await page.locator('#lesson svg [data-sleeve="system"]').count(),1)
+          assert.equal(await page.locator('#lesson svg [data-cos-jumper]').count(),[4,5].includes(i)?2:3)
+          assert.equal(await page.locator('#lesson svg [data-bushing]').count(),[4,5].includes(i)?2:[3,6].includes(i)?6:4)
           assert.equal(await page.locator('#lesson svg [data-wire^="lv"]').count(),i%2 ? 3 : 4)
         }
       }
     }
     await press('[data-action="tab"][data-value="exam"]')
+    assert.match(await page.locator('[data-stat="1"]').textContent(),/3 次作答.*2 次通過.*未有時間紀錄/)
     await page.selectOption('#pick','2')
+    assert.equal(await page.locator('[data-action="submit"]').textContent(),'交卷批改')
+    assert.equal(await page.locator('#groove option[value="side"]').textContent(),'邊溝紮線')
     await press('[data-action="submit"]')
+    assert.match(await page.locator('#result h2').textContent(),/未通過/)
     assert.match(await page.locator('#result').textContent(),/190V 高腳/)
     assert.ok(await page.locator('[data-action="submit"]').isDisabled())
     await press('[data-action="compare"]')
@@ -67,6 +79,12 @@ for (const [engine, options] of [
     assert.match(await page.locator('#result').textContent(),/全數通過/)
     assert.equal(await page.locator('#attempt svg [data-wire="lv0"].correct').count(),1)
     assert.equal(await page.locator('#attempt svg [data-wire="lv0"].missing').count(),0)
+    await press('[data-action="tab"][data-value="mastery"]')
+    const last=page.locator('[data-stat="2"] time')
+    const timestamp=await last.getAttribute('datetime')
+    assert.ok(Math.abs(Date.now()-Date.parse(timestamp))<60000)
+    assert.equal(await last.textContent(),await page.evaluate(value=>new Date(value).toLocaleString(),timestamp))
+    await press('[data-action="tab"][data-value="exam"]')
     if (process.env.TRAINER_SHOTS) {
       await page.evaluate(()=>scrollTo(0,0))
       await page.screenshot({path:resolve(process.env.TRAINER_SHOTS,engine.name()+'-exam.png'),fullPage:true})
@@ -78,6 +96,7 @@ for (const [engine, options] of [
     await page.reload()
     await press('[data-action="tab"][data-value="mastery"]')
     assert.match(await page.locator('[data-stat="2"]').textContent(),/2 次作答.*1 次通過/)
+    assert.equal(await last.getAttribute('datetime'),timestamp)
     page.once('dialog',dialog=>dialog.dismiss())
     await press('[data-action="reset"]')
     assert.match(await page.locator('[data-stat="2"]').textContent(),/2 次作答/)
@@ -87,6 +106,7 @@ for (const [engine, options] of [
     await page.reload()
     await press('[data-action="tab"][data-value="mastery"]')
     assert.match(await page.locator('[data-stat="2"]').textContent(),/0 次作答/)
+    assert.equal(await last.count(),0)
     await press('[data-action="tab"][data-value="exam"]')
     await press('[data-action="sequential"]')
     assert.equal(await page.locator('#exam-title').textContent(),'試題一')

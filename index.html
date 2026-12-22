@@ -111,19 +111,25 @@ function acceptedRows(q,a) {
 function grade(number,a) {
   const q = questions[number - 1];
   const allowedLinks = q.type === 'Δ–Y' ? starTrees : [q.links];
-  const linksOK = allowedLinks.some(links => same(normalizedLinks(a.links),normalizedLinks(links)));
+  const actual = normalizedLinks(a.links);
+  const linksOK = allowedLinks.some(links => same(actual,normalizedLinks(links)));
+  const linkNames = links => links.map(link => link.split('-').map(terminal).join(' ↔ ')).join('、');
+  const linkRule = q.type === 'Δ–Y' ? '三個 X4 須以兩條線連成同一個中性點。' :
+    '必要跨接為 '+linkNames(q.links)+'。';
   const item = (key,label,ok,hint) => ({key,label,ok,hint});
   return [
-    item('primary','一次側',a.primary === q.primary,primaryConfigs[q.primary].label),
+    item('primary','一次側',a.primary === q.primary,'（二）一次側套管與相別須符合題示。'+primaryConfigs[q.primary].label),
     ...canonical(q).shorts.map((_,i) => item('short'+i,'T'+(i+1)+' 短接片',a.shorts[i] === true,'X3 與 X2 須短接。')),
-    item('links','低壓側跨變壓器結線',linksOK,'標準跨接為 '+q.links.map(link => link.split('-').map(terminal).join(' ↔ ')).join('、')+'。須去除多餘或重複的線。'),
+    item('links','低壓側跨變壓器結線',linksOK,(linksOK ? '跨接符合二次側拓撲。' : '（二）跨接須符合二次側拓撲，且不可有多餘或重複的線。')+linkRule),
     item('lv','低壓線由上往下',linksOK && acceptedRows(q,a),
+      '（二）低壓線用途與列序須符合題意。'+
+      (q.lv.length===4 && q.type!=='Δ–Y' && a.lv.slice(1,3).includes('24') ? 'T2 X4 對中性線為 190V 高腳，不能接燈力列。' : '')+
       (linksOK ? '' : '先修正跨接，才能判定端子是否同點。') +
       '標準列序為 '+q.lv.map(terminal).join('、')+'。'+equivalentNote(q)),
-    item('tank','外殼接地',a.tank === grounds.tank,'外殼端串接後直接接右共用地棒，不能經過低壓被接地線。'),
-    item('system','低壓系統接地',a.system === grounds.system,'最上列被接地線經 C 型套管，以獨立支線直接接右共用地棒。'),
-    item('la','避雷器接地',a.la === grounds.la,'LA 下端串接後直達左側獨立地棒。'),
-    item('groove','線槽',a.groove === q.groove,q.groove === 'top' ? '本題三線，走上線槽。' : '本題四線，走側線槽。'),
+    item('tank','外殼接地',a.tank === grounds.tank,'（八）外殼端串接後直接接右共用地棒，不能經過低壓被接地線。'),
+    item('system','低壓系統接地',a.system === grounds.system,'（八）最上列被接地線經 C 型套管，以獨立支線直接接右共用地棒。'),
+    item('la','避雷器接地',a.la === grounds.la,'官方工作規則：LA 下端串接後直達左側獨立地棒。'),
+    item('groove','紮線',a.groove === q.groove,q.groove === 'top' ? '（四）本題三線，應用頂溝紮線。' : '（四）本題四線，應用邊溝紮線。'),
   ];
 }
 </script>
@@ -139,13 +145,17 @@ const title = q => '試題'+q.name;
 const terminals = ['1','3','2','4'];
 const groundLabels = {la:'避雷器接地',tank:'外殼接地',system:'低壓系統接地'};
 const groundOptions = [['','未接'],['left','左側獨立地棒'],['right','右側共用地棒']];
-const grooveLabels = {top:'上線槽',side:'側線槽'};
+const grooveLabels = {top:'頂溝紮線',side:'邊溝紮線'};
 const nameList = ids => ids.map(terminal).join('、');
 const label = (x,y,name,extra='') => '<text x="'+x+'" y="'+y+'" '+extra+'>'+esc(name)+'</text>';
 const dot = (x,y) => '<circle cx="'+x+'" cy="'+y+'" r="3"/>';
 const box = (x,y,width,height) => '<rect class="box" x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'" rx="5"/>';
 const wire = (d,status='',id='') => '<path class="wire '+status+'" d="'+d+'"'+
   (id?' data-wire="'+id+'"':'')+'/>';
+const sleeve = (x,y,kind,status) => '<rect data-sleeve="'+kind+'" class="box wire '+status+
+  '" x="'+(x-6)+'" y="'+(y-4)+'" width="12" height="8" rx="3"/>';
+const bushing = (x,status) => '<rect data-bushing="" class="box wire '+status+
+  '" x="'+(x-4)+'" y="173" width="8" height="10" rx="2"/>';
 const point = id => [60+(Number(id[0])-1)*176+terminals.indexOf(id[1])*26,233];
 const lvY = i => 338+i*28;
 const lvX = i => 188+i*78;
@@ -159,15 +169,17 @@ function drawPrimary(a,status) {
     wire('M36 '+(19+i*22)+' H584'));
   const devices = used.map(i=>{
     const x = primaryPhaseX[i], y=19+i*22;
-    return wire('M'+x+' '+y+' V83 H'+(x+41)+' V89',status) + dot(x,y) +
-      wire('M'+x+' 83 V89',status) + box(x-17,89,34,24)+label(x-11,106,'COS')+
-      box(x+25,89,32,24)+label(x+32,106,'LA');
+    const jumper='<g data-cos-jumper="">'+wire('M'+x+' 89 H'+(x+41),status)+'</g>';
+    return box(x-17,89,34,24)+label(x-11,106,'COS')+box(x+25,89,32,24)+label(x+32,106,'LA')+
+      wire('M'+x+' '+y+' V89',status)+jumper+dot(x,y)+dot(x,89);
   });
   const leads = phases.flatMap((pair,i)=>pair.map((phase,j)=>{
     const x=primaryPhaseX[phase], to=75+i*176+j*66;
-    return wire('M'+x+' 113 V'+(135+phase*10)+' H'+to+' V183',status)+dot(to,183);
+    return wire('M'+x+' 113 V'+(135+phase*10)+' H'+to+' V173',status)+bushing(to,status);
   }));
-  return rails.concat(devices,leads).join('');
+  const forks=used.filter(phase=>phases.filter(pair=>pair.includes(phase)).length>1)
+    .map(phase=>dot(primaryPhaseX[phase],135+phase*10));
+  return rails.concat(devices,leads,forks).join('');
 }
 function drawTransformers(q,a,status) {
   return Array.from({length:countFor(q)},(_,i)=>{
@@ -198,7 +210,7 @@ function drawRows(q,a,results) {
     const y=lvY(i), x=lvX(i), id=a.lv[i];
     const route = (pin,status) => {
       const [from,top]=point(pin);
-      return wire('M'+from+' '+top+' C'+from+' 303 '+x+' 300 '+x+' '+y,status,'lv'+i)+dot(x,y);
+      return wire('M'+from+' '+top+' C'+from+' 303 '+x+' 300 '+x+' '+y,status,'lv'+i)+sleeve(x,y,'lv',status);
     };
     const matches = valid || (results?.find(item=>item.key==='links').ok && id === q.lv[i]);
     const attempted = id ? route(id,results?(matches?'correct':'wrong'):'selected') : '';
@@ -221,7 +233,7 @@ function groundBranch(key,rod,q,a,status) {
     return wire(branch+' M'+drop+' 267'+end,status,'tank');
   }
   return wire('M545 338 H'+x+' V456',status,'system')+
-    box(539,333,12,10)+label(528,323,'C 型');
+    sleeve(545,338,'system',status)+label(490,323,'接地 C 型');
 }
 function drawGrounds(q,a,results) {
   const branches= Object.keys(grounds).map(key=>{
@@ -252,7 +264,7 @@ function diagram(q,a,results=null,answer=false) {
     (answer || results ? label(42,445,voltages) : '')+
     '</svg><figcaption class="legend">'+(answer ? 'V3 標準列序 · 綠色為接線與接地路徑' :
       '<b class="bad">紅實線 選接</b> · <b class="good">綠實線 正確</b> · <b class="missing-text">黃點線 缺接</b> · <b class="bad">紅虛線 錯接</b>')+
-    '</figcaption></figure>';
+    ' · 一次側交叉無圓點表示不相接 · 低壓橢圓為 C 型套管</figcaption></figure>';
 }
 const storageKey='station3-mastery-v1';
 let storageAvailable=true;
@@ -264,10 +276,10 @@ function writeStorage(key,value) {
   try { localStorage.setItem(key,value); }
   catch { storageAvailable=false; }
 }
-const emptyStat = () => ({attempts:0,passes:0,streak:0,time:0,errors:{}});
+const emptyStat = () => ({attempts:0,passes:0,streak:0,time:0,lastPracticed:null,errors:{}});
 const validNumber = n => Number.isSafeInteger(n) && n>=0;
 const errorLabels = {primary:'一次側',short0:'T1 短接片',short1:'T2 短接片',short2:'T3 短接片',
-  links:'跨接',lv:'低壓列序',groove:'線槽',...groundLabels};
+  links:'跨接',lv:'低壓列序',groove:'紮線',...groundLabels};
 function loadStats() {
   try {
     const raw=JSON.parse(readStorage(storageKey));
@@ -277,7 +289,8 @@ function loadStats() {
           s.passes>s.attempts || s.streak>s.passes) return emptyStat();
       const errors=Object.fromEntries(Object.keys(errorLabels)
         .filter(key=>validNumber(s.errors?.[key])).map(key=>[key,s.errors[key]]));
-      return {...s,errors};
+      const lastPracticed=validNumber(s.lastPracticed)&&s.lastPracticed<=8640000000000000?s.lastPracticed:null;
+      return {...s,lastPracticed,errors};
     });
   } catch { return questions.map(emptyStat); }
 }
@@ -314,24 +327,24 @@ function renderLesson() {
   const panels='<div class="panel"><h2>'+title(q)+'</h2>'+prompt(q)+diagram(q,a,null,true)+'</div>'+
     '<div class="panel"><h2>三步推線</h2><ol class="flow">'+
     '<li><strong>一次側</strong><br>'+primaryConfigs[q.primary].label+'。'+
-    primaryConfigs[q.primary].phases.map((p,i)=>'T'+(i+1)+' 接 '+p.map(x=>['A','B','C'][x]).join('–')).join('，')+'。</li>'+
-    '<li><strong>二次側</strong><br>每具先接 X3–X2，再跨接 '+q.links.map(x=>nameList(x.split('-'))).join('；')+'。</li>'+
+    primaryConfigs[q.primary].phases.map((p,i)=>'T'+(i+1)+' 接 '+p.map(x=>['A','B','C'][x]).join('–')).join('，')+'。'+(q.primary==='delta'?'一次側 Δ 接於術科場地已預接。':'')+'</li>'+
+    '<li><strong>二次側</strong><br>實場預裝 X3–X2 短接片，本模擬練習切換。二次側跨接 '+q.links.map(x=>nameList(x.split('-'))).join('；')+'。</li>'+
     '<li><strong>配低壓列與接地</strong><br>'+nameList(q.lv)+'。'+grooveLabels[q.groove]+'。'+equivalentNote(q)+'</li></ol>'+
     '<h3>重大缺點</h3><ul class="flow">'+
-    '<li>（二）（四）結線、低壓列配置或跨接不合題意。</li>'+
+    '<li>（二）結線或低壓線配置不合題意。</li><li>（四）紮線錯誤。</li>'+
     '<li>（五）（六）活線夾 O 環朝下。高壓引線先上 COS 上端，再跳接 LA 上端。</li>'+
-    '<li>（八）LA 下端串到左側獨立地棒。外殼串接與最上列被接地線各拉一支線到右側共用地棒。外殼不可透過低壓線接地。</li>'+
+    '<li>（八）外殼串接與最上列被接地線各拉一支線到右側共用地棒。外殼不可透過低壓線接地。</li>'+
     '<li>（九）C 型套管要確實壓接，單一套管不可同時壓接三條線。</li></ul>'+
-    '<p class="muted">模擬另檢查短接片、端子列序及線槽。活線夾方向與實體壓接需在實作時確認。</p></div>';
+    '<p class="muted">官方工作規則：LA 下端串到左側獨立地棒。活線夾方向與實體壓接需在實作時確認。</p></div>';
   $('#lesson').innerHTML='<div class="panel buttons" aria-label="選圖解題目">'+
     questions.map((item,i)=>button(title(item),'lesson',i+1,lesson===i+1)).join('')+
     '</div><div class="split">'+panels+'</div><div class="panel"><h2>四種二次側配置</h2>'+
-    '<table class="table"><thead><tr><th>試題</th><th>低壓線（上 → 下）</th><th>線槽</th></tr></thead><tbody>'+
+    '<table class="table"><thead><tr><th>試題</th><th>低壓線（上 → 下）</th><th>紮線</th></tr></thead><tbody>'+
     [[0,'一、五'],[1,'二、四'],[2,'三'],[5,'六']].map(([i,name])=>{
       const item=questions[i];
       return '<tr><th scope="row">'+name+'</th><td>'+rowsFor(item).map((row,j)=>row+' '+terminal(item.lv[j])).join(' · ')+
         '</td><td>'+grooveLabels[item.groove]+'</td></tr>';
-    }).join('')+'</tbody></table><p class="muted">快速檢查：奇數題三線走上線槽，偶數題四線走側線槽。</p></div>';
+    }).join('')+'</tbody></table><p class="muted">快速檢查：奇數題三線用頂溝紮線，偶數題四線用邊溝紮線。</p></div>';
 }
 function signature(a) {
   return JSON.stringify({...a,links:normalizedLinks(a.links)});
@@ -348,7 +361,7 @@ function submit() {
   const errors=Object.fromEntries(Object.keys(errorLabels).map(key=>
     [key,(old.errors[key]??0)+Number(result.some(item=>item.key===key&&!item.ok))]));
   const updated={attempts:old.attempts+1,passes:old.passes+Number(pass),streak:pass?old.streak+1:0,
-    time:old.time+Math.round((performance.now()-exam.started)/1000),errors};
+    time:old.time+Math.round((performance.now()-exam.started)/1000),lastPracticed:Date.now(),errors};
   stats=stats.map((s,i)=>i===index?updated:s);
   writeStorage(storageKey,JSON.stringify(stats));
   exam={...exam,result,revealed:true,seen:new Set([...exam.seen,signatureNow]),started:performance.now(),selected:null,row:null};
@@ -368,7 +381,7 @@ function terminalControls(q,a) {
 function renderResult(q) {
   if (!exam.result) return '<div id="result" aria-live="polite"></div>';
   const pass=exam.result.every(x=>x.ok);
-  return '<div id="result" class="panel" tabindex="-1" aria-live="polite"><h2>'+title(q)+' · '+(pass?'全數通過':'逐項檢查')+'</h2>'+
+  return '<div id="result" class="panel" tabindex="-1" aria-live="polite"><h2>'+title(q)+' · '+(pass?'全數通過':'未通過')+'</h2>'+
     '<ol class="result-list">'+exam.result.map(({label,ok,hint})=>'<li><strong class="'+(ok?'good':'bad')+'">'+
     (ok?'通過':'未通過')+' · '+label+'</strong><br>'+esc(hint)+'</li>').join('')+'</ol>'+
     button(exam.compare?'收起標準答案':'並列標準答案','compare','',exam.compare)+'</div>'+
@@ -385,12 +398,12 @@ function renderExam() {
     '</div></div><div class="split"><div id="attempt" class="panel" tabindex="-1"><h2 id="exam-title">'+
     (exam.revealed?title(q):'盲抽練習')+'</h2>'+prompt(q)+diagram(q,a,exam.result)+'</div>'+
     '<div class="panel"><h2>接線操作</h2>'+select('primary','一次側',[['','選擇配置'],...Object.entries(primaryConfigs)
-      .map(([id,p])=>[id,p.label])],a.primary)+terminalControls(q,a)+
-    '<fieldset><legend>接地與線槽</legend><div class="fields">'+Object.entries(groundLabels).map(([key,name])=>
+      .map(([id,p])=>[id,p.label])],a.primary)+'<p class="muted">A、B、C 為相線。選 V 接時，B 相共接 T1 第二套管與 T2 第一套管。</p>'+terminalControls(q,a)+
+    '<fieldset><legend>接地與紮線</legend><div class="fields">'+Object.entries(groundLabels).map(([key,name])=>
       select(key,name,key==='tank'?[...groundOptions,['via-lv','經低壓被接地線']]:groundOptions,a[key])).join('')+
-    select('groove','線槽',[['','未選'],...Object.entries(grooveLabels)],a.groove)+'</div></fieldset>'+
+    select('groove','紮線',[['','未選'],...Object.entries(grooveLabels)],a.groove)+'</div></fieldset>'+
     '<div class="buttons">'+button('查看目前接線圖','diagram')+
-    button('送出判分','submit','',null,'class="action"'+(exam.seen.has(signature(a))?' disabled':''))+'</div>'+
+    button('交卷批改','submit','',null,'class="action"'+(exam.seen.has(signature(a))?' disabled':''))+'</div>'+
     (exam.seen.has(signature(a))&&!exam.result?'<p class="muted">此接法已判分，請修改接線再送出。</p>':'')+
     '</div></div><div class="split" style="margin-top:12px">'+renderResult(q)+'</div>';
 }
@@ -401,9 +414,13 @@ function renderMastery() {
       const percent=s.attempts?Math.round(s.passes*100/s.attempts):0;
       const common=Object.entries(s.errors).filter(([,n])=>n>0).sort(([,a],[,b])=>b-a).slice(0,3)
         .map(([key,n])=>errorLabels[key]+' '+n+' 次').join('、');
+      const last=s.lastPracticed===null?null:new Date(s.lastPracticed);
+      const practiced=last?'<time datetime="'+last.toISOString()+'">'+esc(last.toLocaleString())+'</time>':
+        s.attempts?'未有時間紀錄':'尚未作答';
       return '<article class="meter" data-stat="'+(i+1)+'"><h3>'+title(questions[i])+'</h3>'+
         '<progress aria-label="'+title(questions[i])+' 正確率" max="100" value="'+percent+'"></progress>'+
         '<p>'+s.attempts+' 次作答 · '+s.passes+' 次通過 · '+percent+'%<br>目前連續通過 '+s.streak+' 次 · 累計 '+s.time+' 秒</p>'+
+        '<p class="muted">上次練習：'+practiced+'</p>'+
         '<p class="muted">常錯：'+(common||'尚無')+'</p></article>';
     }).join('')+'</div><div class="buttons" style="margin-top:12px">'+
     button('弱題優先抽考','weak')+button('清除複習紀錄','reset')+'</div></div>';

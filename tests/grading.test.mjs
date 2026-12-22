@@ -34,6 +34,28 @@ for (const [i, [primary, links, lv, groove]] of rows.entries()) {
   for (const bad of [[...links,links[0].split('-').reverse().join('-')],['11-21'],[...links,'11-21']]) {
     test(`Q${q} rejects link set ${bad}`, () => assert.equal(grade(q,{...a,links:bad}).find(x=>x.key==='links').ok,false))
   }
+  for (const wrong of ['vv','open','delta'].filter(value=>value!==primary)) {
+    test(`Q${q} rejects primary ${wrong}`, () => {
+      const result=grade(q,{...a,primary:wrong}).find(x=>x.key==='primary')
+      assert.equal(result.ok,false)
+      assert.match(result.hint,/（二）/)
+    })
+  }
+  for (const edge of links) {
+    test(`Q${q} rejects missing edge ${edge}`, () => {
+      const result=grade(q,{...a,links:links.filter(link=>link!==edge)})
+      assert.equal(result.find(x=>x.key==='links').ok,false)
+    })
+  }
+  if ([2,4].includes(q)) {
+    test(`Q${q} rejects T2 X4 on a lighting row`, () => {
+      for (const mapping of [['12','24','11','14'],['12','14','24','11']]) {
+        const result=grade(q,{...a,lv:mapping}).find(x=>x.key==='lv')
+        assert.equal(result.ok,false)
+        assert.match(result.hint,/190V 高腳.*燈力/)
+      }
+    })
+  }
   const alternatives = [
     [['21-14'],['21','11','24']],
     [['21-14'],['13','14','11','24']],
