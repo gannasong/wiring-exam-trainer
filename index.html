@@ -41,8 +41,8 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .practice{width:min(100%,390px);margin-inline:auto}
 .practice .node-hit{fill:var(--panel);fill-opacity:.18;stroke:var(--edge);stroke-width:1;cursor:pointer}
 .practice .node-hit[aria-pressed="true"],.practice .node-hit:focus-visible{fill:var(--bg);stroke:var(--accent);stroke-width:3;outline:none}
-.practice .hit-wire{fill:none;stroke:transparent;stroke-width:26;pointer-events:stroke;cursor:pointer}
-.practice .hit-wire:focus-visible{stroke:var(--accent);stroke-width:7;outline:none}
+.practice .hit-wire{fill:none;stroke:transparent;stroke-width:44;vector-effect:non-scaling-stroke;stroke-linecap:round;pointer-events:stroke;cursor:pointer}
+.practice .hit-wire:focus-visible{stroke:var(--accent);stroke-opacity:.3;outline:none}
 .practice .wire,.practice text,.practice circle{pointer-events:none}
 #blitz-clock{font-variant-numeric:tabular-nums}
 [hidden]{display:none!important}
@@ -473,7 +473,7 @@ function renderResult(q) {
 function blitzSummary() {
   if (blitz?.finished==null) return '';
   const score=blitz.outcomes.filter(item=>item.pass).length;
-  return '<section class="panel" id="blitz-summary" tabindex="-1"><h2>連刷結果 · '+score+'/'+blitz.queue.length+'</h2><ol>'+
+  return '<section class="panel" id="blitz-summary" tabindex="-1"><h2>連刷結果 · '+score+'/'+blitz.queue.length+'</h2><p>總用時 '+elapsed()+'</p><ol>'+
     blitz.outcomes.map(({number,pass})=>'<li>'+title(questions[number-1])+' · '+(pass?'通過':'未通過')+'</li>').join('')+
     '</ol>'+(score<blitz.queue.length?button('重刷錯題','retry','',null,'class="action"'):'')+'</section>';
 }
@@ -619,8 +619,37 @@ function activate(control) {
   if (action==='submit') ($('#blitz-summary')??$('#result')).focus();
   if (['blitz','blitz-next','retry'].includes(action)) $('#attempt').focus();
 }
+function centerlineDistance(path,x,y) {
+  const matrix=path.getScreenCTM(), length=path.getTotalLength();
+  const scale=Math.max(Math.hypot(matrix.a,matrix.b),Math.hypot(matrix.c,matrix.d));
+  const segments=Math.max(1,Math.ceil(length*scale/3));
+  const screenPoint=offset=>{
+    const point=path.getPointAtLength(offset);
+    return new DOMPoint(point.x,point.y).matrixTransform(matrix);
+  };
+  let previous=screenPoint(0), nearest=Infinity;
+  for (let i=1;i<=segments;i++) {
+    const next=screenPoint(length*i/segments);
+    const dx=next.x-previous.x, dy=next.y-previous.y;
+    const t=Math.max(0,Math.min(1,((x-previous.x)*dx+(y-previous.y)*dy)/(dx*dx+dy*dy||1)));
+    nearest=Math.min(nearest,Math.hypot(x-previous.x-t*dx,y-previous.y-t*dy));
+    previous=next;
+  }
+  return nearest;
+}
+function closestWire(x,y) {
+  const hits=document.elementsFromPoint(x,y).filter(node=>node.matches('.practice .hit-wire'));
+  if (hits.length<2) return hits[0];
+  const ranked=hits.map(path=>({path,distance:centerlineDistance(path,x,y)}))
+    .sort((a,b)=>a.distance-b.distance);
+  // A shared point is ambiguous. A nearby segment or keyboard focus identifies the wire.
+  if (ranked[1].distance-ranked[0].distance<=.5) return null;
+  return ranked[0].path;
+}
 document.addEventListener('click',event=>{
-  const control=event.target.closest('[data-action]');
+  const target=event.target.closest('[data-action]');
+  const control=target?.dataset.action==='remove-wire' && event.detail>0 ?
+    closestWire(event.clientX,event.clientY) : target;
   if (control) activate(control);
 });
 document.addEventListener('keydown',event=>{

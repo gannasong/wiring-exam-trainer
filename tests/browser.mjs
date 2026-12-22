@@ -93,6 +93,46 @@ for (const [engine, options] of [
     await terminal('14')
     const wire=page.locator('#practice [data-wire="14-21"]')
     assert.equal(await wire.count(),1)
+    await wire.scrollIntoViewIfNeeded()
+    const hitSize=await wire.evaluate(path=>{
+      const target=path.nextElementSibling
+      const length=path.getTotalLength()
+      const screen=part=>{
+        const point=path.getPointAtLength(length*part)
+        return new DOMPoint(point.x,point.y).matrixTransform(path.getScreenCTM())
+      }
+      const a=screen(.4), b=screen(.6), center=screen(.5)
+      const span=Math.hypot(b.x-a.x,b.y-a.y)
+      const hits=offset=>document.elementsFromPoint(center.x-(b.y-a.y)*offset/span,
+        center.y+(b.x-a.x)*offset/span).includes(target)
+      return [hits(21),hits(-21),hits(23),hits(-23),getComputedStyle(target).vectorEffect]
+    })
+    assert.deepEqual(hitSize,[true,true,false,false,'non-scaling-stroke'])
+    await terminal('14')
+    await terminal('23')
+    const other=page.locator('#practice [data-wire="14-23"]')
+    await wire.scrollIntoViewIfNeeded()
+    const overlap=await wire.evaluate(path=>{
+      const target=path.nextElementSibling
+      const length=path.getTotalLength()
+      for (let part=.24;part<.76;part+=.02) {
+        const p=path.getPointAtLength(length*part)
+        const {x,y}=new DOMPoint(p.x,p.y).matrixTransform(path.getScreenCTM())
+        const hits=document.elementsFromPoint(x,y)
+        if (hits[0]?.dataset.value==='14-23'&&hits.includes(target)) return [x,y]
+      }
+      return null
+    })
+    assert.ok(overlap,'The other wire overlays the centerline of the intended wire')
+    if (options.hasTouch) await page.touchscreen.tap(...overlap)
+    else await page.mouse.click(...overlap)
+    assert.equal(await wire.count(),0)
+    assert.equal(await other.count(),1)
+    await page.locator('#practice .hit-wire[data-value="14-23"]').focus()
+    await page.keyboard.press('Enter')
+    assert.equal(await other.count(),0)
+    await terminal('21')
+    await terminal('14')
     const removeByPointer=async line=>{
       await line.scrollIntoViewIfNeeded()
       const point=await line.evaluate(path=>{
