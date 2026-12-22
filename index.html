@@ -788,7 +788,6 @@ function optionButtons(key,label,options,current,locked) {
   return '<fieldset'+(locked?' disabled':'')+'><legend>'+label+'</legend><div class="buttons">'+
     options.map(([value,text])=>button(text,key,value,value===current)).join('')+'</div></fieldset>';
 }
-const practiceBus = (q,i) => [187,73+countFor(q)*69+i*57];
 function renderResult(q) {
   if (!exam.result) return '<div id="result" aria-live="polite"></div>';
   const pass=exam.result.every(x=>x.ok);

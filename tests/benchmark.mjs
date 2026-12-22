@@ -136,24 +136,29 @@ async function compare() {
       return dest
     })
     for (let run = 0; run < 7; run++) {
-      const before = nodeSample(suites[0], html[0])
-      const after = nodeSample(suites[1], html[1])
+      const samples = []
+      for (const side of [run % 2, 1 - run % 2]) {
+        samples[side] = nodeSample(suites[side], html[side])
+        emit({ run, side, ...samples[side].timings })
+      }
+      const [before, after] = samples
       assert.equal(after.candidates, before.candidates)
       assert.equal(after.timings.grading.passed, before.timings.grading.passed)
-      emit({ run, side: 0, ...before.timings })
-      emit({ run, side: 1, ...after.timings })
     }
   } finally {
     rmSync(temp, { recursive: true })
   }
-  for (const [engine, options] of [[chromium, { viewport: { width: 1280, height: 900 } }], [webkit, devices['iPhone 13']]]) {
+  for (const [engine, options] of [
+    [chromium, { viewport: { width: 1280, height: 900 } }],
+    [webkit, { ...devices['iPhone 13'], viewport: { width: 390, height: 844 } }],
+  ]) {
     const browser = await engine.launch()
     try {
       for (let run = 0; run < 7; run++) {
         const samples = []
-        for (const side of [0, 1]) {
+        for (const side of [run % 2, 1 - run % 2]) {
           const { snapshots, ...timings } = await browserSample(browser, options, files[side])
-          samples.push(snapshots)
+          samples[side] = snapshots
           emit({ engine: engine.name(), run, side, ...timings })
         }
         assert.deepEqual(samples[1], samples[0])
