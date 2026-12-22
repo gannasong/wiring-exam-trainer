@@ -10,19 +10,25 @@
 :root[data-theme="dark"]{color-scheme:dark;--bg:#101c24;--panel:#172731;--ink:#eaf2f5;--muted:#adbec7;--edge:#405563;--accent:#78ddc7;--active:#10251f;--red:#ff8891;--green:#75dfa9;--amber:#ffc868;--purple:#d4b3ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
 header{background:var(--panel);border-bottom:1px solid var(--edge)}
-.wrap{width:min(1176px,100%);margin:auto;padding:16px}
+.wrap{width:min(1176px,100%);margin:auto;padding:12px 16px}
 .brand{display:flex;align-items:center;justify-content:space-between;gap:12px}
-h1,h2,h3,p{margin:0 0 .65rem}h1{font-size:clamp(1.5rem,4vw,2.2rem);line-height:1.2}h2{font-size:1.45rem}h3{font-size:1.04rem}
-small,.muted{color:var(--muted)}.stations{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.88rem;color:var(--muted)}.stations strong{color:var(--accent)}
-nav,.buttons,.terminals{display:flex;gap:8px;flex-wrap:wrap}nav{margin-bottom:16px}
+h1,h2,h3,p{margin:0 0 .5rem}h1{margin:0;font-size:clamp(1.375rem,3vw,1.875rem);line-height:1.2}h2{font-size:1.25rem;line-height:1.35}h3{font-size:1rem}
+small,.muted{color:var(--muted)}.stations{margin:8px 0 0;display:flex;flex-wrap:wrap;gap:2px 12px;font-size:.8125rem;color:var(--muted)}.stations strong{color:var(--accent)}
+nav,.buttons,.terminals{display:flex;gap:12px;flex-wrap:wrap}
+nav{margin-bottom:12px}
+nav button{flex:1;font-size:.875rem;line-height:1.25}
 button,select{font:inherit;color:inherit;border:1px solid var(--edge);background:var(--panel);border-radius:8px;min-width:44px;min-height:44px;padding:7px 10px;max-width:100%}
 button:not(:disabled){cursor:pointer}button[aria-pressed="true"],.action{background:var(--accent);color:var(--active);border-color:var(--accent);font-weight:650}
 button:disabled{opacity:.55}button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.panel{border:1px solid var(--edge);background:var(--panel);border-radius:14px;padding:clamp(12px,2vw,22px);margin-bottom:12px;min-width:0}
+.panel{border:1px solid var(--edge);background:var(--panel);border-radius:10px;padding:clamp(16px,2vw,22px);margin-bottom:12px;min-width:0}
+.drill-picker{display:grid;gap:12px;align-items:end}
+.question-picker{width:min(100%,20rem);min-width:0}
+.drill-picker p{margin:0;font-variant-numeric:tabular-nums}
+@media(min-width:1000px){.drill-picker:has(.question-picker){grid-template-columns:20rem 1fr}}
 .split{display:grid;gap:12px;align-items:start}.split>.panel{margin:0}.split+.panel{margin-top:12px}
 .table th:first-child,.table th:last-child,.table td:last-child{white-space:nowrap}
 @media(min-width:900px){.split{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
-.prompt{border-left:3px solid var(--accent);padding-left:12px;margin:12px 0}.primary-text{color:var(--accent)}.secondary-text{color:var(--purple)}.ground-text{color:var(--green)}.order-text{color:var(--amber)}
+.prompt{background:var(--bg);border:1px solid var(--edge);border-radius:6px;padding:8px 12px;margin:8px 0 12px;font-size:.9375rem;line-height:1.5}.primary-text{color:var(--accent)}.secondary-text{color:var(--purple)}.ground-text{color:var(--green)}.order-text{color:var(--amber)}
 figure{margin:10px 0 0}svg{width:100%;display:block;background:var(--panel);border:1px solid var(--edge);border-radius:10px}
 svg text{font:600 13px system-ui,sans-serif;fill:var(--ink)}svg .faint{fill:var(--muted)}
 svg .wire{fill:none;stroke:var(--muted);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
@@ -35,15 +41,15 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .fields label{display:grid;gap:3px;font-size:.92rem}select{appearance:none;width:100%;height:44px;padding-right:28px;background:linear-gradient(45deg,transparent 50%,var(--muted) 50%) right 14px center/5px 5px no-repeat,linear-gradient(135deg,var(--muted) 50%,transparent 50%) right 9px center/5px 5px no-repeat,var(--panel)}
 .terminals button{flex:1 0 44px}.terminal-group{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px;margin-top:6px}
 .flow{margin:8px 0;padding-left:24px}.flow li{margin-bottom:9px}
-.table{border-collapse:collapse;width:100%;font-size:.93rem}.table td,.table th{text-align:left;border-bottom:1px solid var(--edge);padding:7px 4px}
-.result-list{padding:0;list-style:none}.result-list li{margin:8px 0;border-top:1px solid var(--edge);padding-top:6px}
-.meters{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}.meter{padding:12px;border:1px solid var(--edge);border-radius:10px}progress{width:100%;accent-color:var(--accent)}
+.table{border-collapse:collapse;width:100%;font-size:.875rem}.table th{background:var(--bg)}.table td,.table th{text-align:left;border-bottom:1px solid var(--edge);padding:8px 6px}
+.result-list{padding:0;list-style:none}.result-list li{padding:8px 0;border-top:1px solid var(--edge)}
+.meters{display:grid;gap:0 16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}.meter{padding:12px 0;border-top:1px solid var(--edge);font-size:.875rem;font-variant-numeric:tabular-nums}.meter p:last-child{margin:0}progress{width:100%;accent-color:var(--accent)}
 .practice{width:min(100%,390px);margin-inline:auto}
 .practice .node-hit{fill:var(--panel);fill-opacity:.18;stroke:var(--edge);stroke-width:1;cursor:pointer}
 .practice .node-hit[aria-pressed="true"],.practice .node-hit:focus-visible{fill:var(--bg);stroke:var(--accent);stroke-width:3;outline:none}
 #undo-bar{position:sticky;top:0;z-index:3;display:flex;padding:4px 0;background:var(--panel)}
 #undo-bar button,#wire-confirm{min-width:44px;min-height:44px}
-.practice-zoom button{font-weight:650}
+.practice-zoom button{flex:1;font-size:.875rem;line-height:1.25;font-weight:650;padding-inline:4px}
 .practice-status{--status-height:20px;height:var(--status-height);font-size:.875rem;line-height:20px;overflow:hidden}
 @media(max-width:600px){.practice-status{--status-height:40px}}
 #wire-confirm{position:fixed;z-index:4;width:44px;height:44px;padding:0;background:var(--panel);color:var(--ink);border:2px solid var(--red)}
@@ -54,7 +60,7 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .practice .wire,.practice text,.practice circle{pointer-events:none}
 #blitz-clock{font-variant-numeric:tabular-nums}
 [hidden]{display:none!important}
-.pole-scroll{overflow:auto;max-width:100%;overscroll-behavior-inline:contain}
+.pole-scroll{overflow:auto;max-width:100%;overscroll-behavior-inline:contain;border-radius:10px;background:var(--bg)}
 .pole-scroll.zoomed{max-height:65vh}
 .pole-scroll.zoomed .pole{width:1325px;max-width:none}
 .pole.practice{width:100%}.pole-base{stroke:var(--ink);stroke-width:1.15;fill:var(--panel);stroke-linejoin:round;stroke-linecap:round}
@@ -82,8 +88,8 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .pole .node-hit{fill:transparent;stroke:transparent}.pole .node-hit[aria-pressed="true"]{fill:var(--accent);fill-opacity:.3}
 .pole .hit-wire:focus-visible{stroke:var(--accent)}
 .legend-red{color:var(--red)}.legend-rose{color:var(--rose,#a51b70)}
-.wire-list{padding-left:22px}.wire-list li{margin:5px 0}.wire-list button{margin-left:6px}
-.prompt li{margin-bottom:.35rem}.prompt ol{padding-left:24px}
+.wire-list{margin:8px 0;padding-left:22px;font-size:.9375rem}.wire-list li{padding:6px 0;border-top:1px solid var(--edge)}.wire-list button{margin-left:12px}
+.prompt li+li{margin-top:.25rem}.prompt ol{margin:0;padding-left:20px}
 </style>
 </head>
 <body>
@@ -807,9 +813,9 @@ function renderExam() {
   const q=questions[exam.number-1], a=exam.attempt;
   const choice=exam.mode==='specific'?String(exam.number):'';
   const locked=Boolean(blitz && exam.result);
-  const chooser=blitz?'':'<div class="fields">'+select('pick','指定題目',[['','選擇試題'],
+  const chooser=blitz?'':'<div class="fields question-picker">'+select('pick','指定題目',[['','選擇試題'],
     ...questions.map((item,i)=>[String(i+1),title(item)])],choice)+'</div>';
-  const tools='<div class="panel">'+chooser+'<div class="buttons">'+button('隨機盲抽','random')+
+  const tools='<div class="panel drill-picker">'+chooser+'<div class="buttons">'+button('隨機盲抽','random','',null,'class="action"')+
     button('弱題優先抽考','weak')+button('依序練習','sequential')+button('6 題連刷（計時）','blitz')+
     (exam.mode==='sequence'?button(exam.number===6?'從第一題再練':'下一題','next'):'')+'</div>'+
     (blitz?'<p>已交卷 '+blitz.outcomes.length+'/'+blitz.queue.length+' · 用時 <strong id="blitz-clock">'+elapsed()+

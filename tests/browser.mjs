@@ -163,6 +163,35 @@ for (const [engine, options, name] of [
     }
     const shots=process.env.TRAINER_SHOTS
     await page.goto(url)
+    await layout()
+    const picker=await page.locator('.drill-picker').evaluate(card=>{
+      const select=card.querySelector('#pick')
+      const group=card.querySelector('.buttons')
+      const buttons=[...group.querySelectorAll('button')]
+      const rect=node=>node.getBoundingClientRect()
+      const gap=(a,b)=>Math.max(a.left-b.right,b.left-a.right,a.top-b.bottom,b.top-a.bottom)
+      const style=getComputedStyle(card)
+      const actions=[select,...buttons].map(rect)
+      return {
+        width:rect(select).width,
+        ratio:rect(select).width/rect(card).width,
+        label:select.labels[0]?.textContent.startsWith('指定題目'),
+        padding:Math.min(...['Top','Right','Bottom','Left'].map(side=>parseFloat(style['padding'+side]))),
+        gap:Math.min(...actions.flatMap((a,i)=>actions.slice(i+1).map(b=>gap(a,b)))),
+        pickerGap:gap(rect(select),rect(group)),
+        computedGap:Math.min(parseFloat(style.gap),parseFloat(getComputedStyle(group).gap)),
+        smallest:Math.min(...actions.flatMap(({width,height})=>[width,height])),
+        primary:buttons.filter(button=>getComputedStyle(button).backgroundColor!==getComputedStyle(card).backgroundColor)
+          .map(button=>button.dataset.action),
+      }
+    })
+    assert.ok(picker.label)
+    if (!options.hasTouch) assert.ok(picker.width<=360&&picker.ratio<.4)
+    assert.ok(picker.padding>=16)
+    assert.ok(picker.gap>=12&&picker.pickerGap>=12&&picker.computedGap>=12)
+    assert.ok(picker.smallest>=44)
+    assert.deepEqual(picker.primary,['random'])
+    console.log(name+' picker '+JSON.stringify(picker))
     assert.equal(await page.locator('#exam-title').textContent(),'盲抽練習')
     const initialPrompt=await body('#attempt')
     assert.ok(prompts.some(p=>JSON.stringify(p)===JSON.stringify(initialPrompt)))
@@ -356,8 +385,9 @@ for (const [engine, options, name] of [
     assert.equal(await edge('14-21').count(),0)
     assert.equal(await edge('14-R0').count(),1)
     const live=edge('14-R0')
-    await live.scrollIntoViewIfNeeded()
+    await live.evaluate(path=>path.scrollIntoView({block:'center',inline:'center'}))
     const location=await wirePoint(live)
+    assert.equal(await page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.dataset.value,location),'14-R0')
     await tapPoint(location)
     assert.equal(await live.count(),1)
     const confirm=control('confirm-wire','14-R0')
