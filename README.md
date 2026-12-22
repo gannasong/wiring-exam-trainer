@@ -10,9 +10,11 @@ Learn, Practice, and answer comparison use the same vector pole. Learn can show 
 
 Learn shows the verified school cut lengths in centimetres by default. The length toggle also appears with the school reference after submitting ordinary practice. The school diagrams use straight yellow LV drops and a C-shared V primary in questions 1 and 2. The grader also accepts the complete B-shared V3 primary with its explicit bushing jumper and electrically equivalent secondary connections.
 
-Select two terminals to add a wire. Both endpoints accept Enter or Space. On a narrow screen, use the region buttons to enlarge the pole, then scroll within the diagram. A selected terminal stays active while you scroll or change the zoom. Remove a wire by selecting its line or its delete button in the wire list. Undo removes the most recently added editable wire, and Clear removes editable wires.
+Select two terminals to add a wire. When a terminal is selected, red dashed rings mark its editable connections. Select a ringed terminal to remove that one wire. Both endpoints accept Enter or Space. On a narrow screen, use the region buttons to enlarge the pole, then scroll within the diagram. A selected terminal stays active while you scroll or change the zoom.
 
-Practice starts in full-wiring scope. Add a rose COS-to-LA jumper between the upper terminals of each equipped phase, including on the delta questions. The high-voltage prefill switch supplies the school's primary wiring, HV taps, and those jumpers. Connect the arresters to the upper right independent rod and run separate tank and LV ground branches to the lower left common rod. Switching scopes keeps your own wiring. After ordinary practice, compare the attempt with the school reference and revise the wiring.
+Select a wire and press its floating × to remove it. Select the empty canvas or press Escape to dismiss the confirmation. The wire list also provides a direct delete button. The sticky Undo button, Cmd+Z, and Ctrl+Z reverse the last wiring edit, including a batch clear. Fixed connections and high-voltage prefill are protected while active.
+
+Practice starts in full-wiring scope. Add a rose COS-to-LA jumper between the upper terminals of each equipped phase, including on the delta questions. The high-voltage prefill switch supplies the school's primary wiring, HV taps, and those jumpers. Connect the arresters to the upper right independent rod and run separate tank and LV ground branches to the lower left common rod. Switching scopes keeps your own wiring. After a failed practice submission, Clear Wrong Wires is available when the grader identifies specific mistakes. It removes those wires in one undoable step and leaves ambiguous connections for manual review. You can also compare the attempt with the school reference and revise the wiring.
 
 The timed drill shuffles all six problems and accepts one submission per problem. The summary reveals the question numbers and offers a new timed round for missed problems.
 
@@ -40,3 +42,5 @@ PLAYWRIGHT_BROWSERS_PATH="$trainer_tmp/browsers" \
   TRAINER_PLAYWRIGHT="$trainer_tmp/node_modules/playwright/index.mjs" \
   TRAINER_SHOTS="$trainer_tmp" node tests/browser.mjs
 ```
+
+Set `TRAINER_TARGET` to the path of an offline HTML file or the exact HTTPS URL of the document to test another copy. For HTTPS, the test permits navigation to that document and blocks other HTTP requests.

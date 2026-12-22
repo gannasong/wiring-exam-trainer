@@ -111,7 +111,7 @@ test('Q6 rejects the full X4 triangle before mapping neutral', () => {
   assert.equal(findings.find(x=>x.key==='lv').ok,false)
 })
 
-const graph = runInNewContext(html.match(/<script id="domain">([\s\S]*?)<\/script>/)[1] + '\n({gradeGraph,scenes})')
+const graph = runInNewContext(html.match(/<script id="domain">([\s\S]*?)<\/script>/)[1] + '\n({gradeGraph,scenes,toggleEdge})')
 test('Q2 school scene uses the C-shared primary, independent right rod and direct drops',()=>{
   const s=graph.scenes[1]
   for (const edge of ['CAD-P11','P12-P21','CCD-P21','CBD-P22','LAD-right','G1-left','R0-left']) {
@@ -266,4 +266,51 @@ test('The two pipe terminals follow the source top heights and the school model 
     assert.ok(s.solution.includes('R0-left'))
     assert.ok(verifyGraph(i,solution(i)).every(x=>x.ok))
   }
+})
+
+function wrongWires(number,edges,prefill=false) {
+  const wrong=new Set()
+  graph.gradeGraph(number,{edges,prefill,groove:rows[number-1][3]},wrong)
+  return [...wrong].sort()
+}
+const schoolVAttempt=['CAU-HA','CBU-HB','CCU-HC','CAU-LAU','CBU-LBU','CCU-LCU',
+  'CAD-P11','P12-P21','CCD-P21','CBD-P22','14-21','13-R0','11-R1','21-R2','24-R3',
+  'G1-G2','G1-left','R0-left','LAD-LBD','LBD-LCD','LAD-right']
+test('pair toggle preserves ordered peers and ignores fixed or prefilled edges',()=>{
+  const s=graph.scenes[1], a={edges:['14-R0','14-21','CAU-HA'],prefill:true}
+  for (const pair of [['14','21'],['21','14']]) {
+    assert.deepEqual(Array.from(graph.toggleEdge(s,a,...pair)),['14-R0','CAU-HA'])
+  }
+  for (const pair of [['12','13'],['HA','CAU'],['21','21']]) {
+    assert.equal(graph.toggleEdge(s,a,...pair),a.edges)
+  }
+  assert.deepEqual(Array.from(graph.toggleEdge(s,a,'G1','left')),[...a.edges,'G1-left'])
+})
+test('wrong wire keys are physical, normalized and independent of good wire count',()=>{
+  assert.deepEqual(wrongWires(2,['11-R1','R0-G1']),['G1-R0'])
+  assert.deepEqual(wrongWires(2,[...schoolVAttempt,'R0-G1','G2-right','LAD-left','24-R2']),
+    ['24-R2','G1-R0','G2-right','LAD-left'])
+  assert.deepEqual(wrongWires(2,schoolVAttempt.slice(0,-1)),[])
+})
+test('B-shared primary retains its consistently supported variant',()=>{
+  const other=schoolVAttempt.filter(key=>!['CAD-P11','P12-P21','CCD-P21','CBD-P22'].includes(key))
+  assert.deepEqual(wrongWires(2,[...other,...classicEdges,'CCD-P21','CBD-P22']),[])
+  assert.deepEqual(wrongWires(2,[...other,...classicEdges,'CBD-P22']),['CBD-P22'])
+})
+for (const number of [2,4]) {
+  test('Q'+number+' preserves both neutral tap aliases and diagnoses an extra high leg',()=>{
+    const remaining=['11-R1','21-R2','24-R3','14-21']
+    for (const alias of ['12','13']) {
+      assert.deepEqual(wrongWires(number,[...remaining,alias+'-R0','24-R1']),['24-R1'])
+    }
+    assert.deepEqual(wrongWires(number,[...remaining,'12-R0','13-R0']),[])
+  })
+}
+test('supported LV assignment beats a conflicting extra; tied valid assignments stay',()=>{
+  assert.deepEqual(wrongWires(2,['11-R1','21-R2','11-R2']),['11-R2'])
+  assert.deepEqual(wrongWires(2,['11-R1','21-R2','21-R1','11-R2']),[])
+})
+test('equivalent star and ground cycles retain eligible edges but remove unrelated links',()=>{
+  assert.deepEqual(wrongWires(6,['14-24','24-34','14-34','11-21','G1-G2','G2-G3',
+    'G1-G3','G1-left','G2-left']),['11-21'])
 })

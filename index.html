@@ -41,6 +41,11 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .practice{width:min(100%,390px);margin-inline:auto}
 .practice .node-hit{fill:var(--panel);fill-opacity:.18;stroke:var(--edge);stroke-width:1;cursor:pointer}
 .practice .node-hit[aria-pressed="true"],.practice .node-hit:focus-visible{fill:var(--bg);stroke:var(--accent);stroke-width:3;outline:none}
+#undo-bar{position:sticky;top:0;z-index:3;display:flex;padding:4px 0;background:var(--panel)}
+#undo-bar button,#wire-confirm{min-width:44px;min-height:44px}
+#wire-confirm{position:fixed;z-index:4;width:44px;height:44px;padding:0;background:var(--panel);color:var(--ink);border:2px solid var(--red)}
+.pole .connected-peer{fill:none;stroke:#e34b54;stroke-width:2;stroke-dasharray:3 2;pointer-events:none}
+.pole .pole-wire.selected-wire{stroke-width:6}
 .practice .hit-wire{fill:none;stroke:transparent;stroke-width:44;vector-effect:non-scaling-stroke;stroke-linecap:round;pointer-events:stroke;cursor:pointer}
 .practice .hit-wire:focus-visible{stroke:var(--accent);stroke-opacity:.3;outline:none}
 .practice .wire,.practice text,.practice circle{pointer-events:none}
@@ -149,9 +154,10 @@ function acceptedRows(q,a) {
   }
   return neutral.includes(a.lv[0]) && same(a.lv.slice(1),q.lv.slice(1));
 }
+const acceptedLinks = q => q.type === 'Δ–Y' ? starTrees : [q.links];
 function grade(number,a) {
   const q = questions[number - 1];
-  const allowedLinks = q.type === 'Δ–Y' ? starTrees : [q.links];
+  const allowedLinks = acceptedLinks(q);
   const actual = normalizedLinks(a.links);
   const linksOK = allowedLinks.some(links => same(actual,normalizedLinks(links)));
   const linkNames = links => links.map(link => link.split('-').map(terminal).join(' ↔ ')).join('、');
@@ -236,7 +242,28 @@ function poleScene(q,index) {
       ...laChain,keyLink(arresters[0],'right'),'R0-left']};
 }
 const scenes=freeze(questions.map(poleScene));
-function gradeGraph(number,a) {
+function unsupportedEdges(edges,candidates) {
+  const scored=candidates.map(candidate=>({
+    candidate, score:edges.filter(key=>candidate.includes(key)).length,
+  }));
+  const best=Math.max(...scored.map(item=>item.score));
+  return edges.filter(key=>!scored.some(item=>item.score===best&&item.candidate.includes(key)));
+}
+const rowCandidates=questions.map(q=>{
+  const pins=Array.from({length:countFor(q)},(_,i)=>['1','2','3','4'].map(pin=>String(i+1)+pin)).flat();
+  const rows=q.lv.reduce(choices=>choices.flatMap(row=>pins.map(pin=>[...row,pin])),[[]]);
+  return rows.filter(lv=>acceptedRows(q,{lv,shorts:canonical(q).shorts}))
+    .map(lv=>lv.map((pin,i)=>keyLink(pin,'R'+i)));
+});
+const editableEdges=(s,a)=>a.edges.filter(key=>!(a.prefill&&s.high.includes(key))&&
+  !s.fixed.some(([fixed])=>fixed===key));
+function toggleEdge(s,a,from,to) {
+  if (!from||from===to) return a.edges;
+  const key=keyLink(from,to);
+  if (s.fixed.some(([fixed])=>fixed===key)||(a.prefill&&s.high.includes(key))) return a.edges;
+  return a.edges.includes(key)?a.edges.filter(edge=>edge!==key):[...a.edges,key];
+}
+function gradeGraph(number,a,wrong=null) {
   const q=questions[number-1], s=scenes[number-1];
   const expected=new Set([...s.high,...s.classicHigh]);
   const edges=new Set(a.prefill?s.high:[]);
@@ -275,6 +302,7 @@ function gradeGraph(number,a) {
       const group=highKinds.some(kind=>touches(pair,kind))?'primary':touches(pair,'tank')?'tank':touches(pair,'la-bottom')?'la':
         touches(pair,'rod')||touches(pair,'bus')?'system':'primary';
       issue(group,'不允許：'+describe(u)+' ↔ '+describe(v));
+      wrong?.add(key);
     }
   }
   const describeEdge=key=>key.split('-').map(describe).join(' ↔ ');
@@ -315,6 +343,17 @@ function gradeGraph(number,a) {
     if (item.key==='lv') item.hint+=' 目前：'+groups.lv.map(describeEdge).join('、')+'。'+
       (number===2||number===4 ? ['R1','R2'].some(id=>groups.lv.includes(keyLink('24',id)))?
         'T2 X4 對中性線為 190V 高腳，不能接燈力列。':'' : '');
+  }
+  if (wrong) {
+    const primaryCandidates=[s.high,...(s.classicHigh.length&&!a.prefill?[s.classicHigh]:[])];
+    for (const key of [
+      ...unsupportedEdges(groups.primary,primaryCandidates),
+      ...unsupportedEdges(groups.links,acceptedLinks(q).map(normalizedLinks)),
+      ...unsupportedEdges(groups.lv,rowCandidates[number-1]),
+    ]) wrong.add(key);
+    for (const key of wrong) {
+      if (s.fixed.some(([fixedKey])=>fixedKey===key)||(a.prefill&&s.high.includes(key))) wrong.delete(key);
+    }
   }
   return [...results,...issues];
 }
@@ -488,33 +527,35 @@ function poleWires(s,edges,attempt,layer,graded) {
     const d=poleRoute(u,v,s.nodes,visible), editable=attempt&&!(attempt.prefill&&s.high.includes(key));
     const bus=[u,v].find(n=>n.kind==='bus');
     const splice=bus?(group===4?{x:bus.x-12,y:bus.y}:bus):null;
-    const wrong=graded?.some(item=>!item.ok&&item.hint.includes(connection(s,key)));
+    const wrong=graded&&exam.wrong.has(key);
+    const selected=editable&&exam.selectedWire===key;
     const secondary=[u,v].find(n=>n.kind==='secondary');
     const crossing=group===3&&bus.x===secondary?.x?
       '<path class="bridge-under" d="M'+bus.x+' '+(secondary.y+12)+'V'+(bus.y-8)+'"/>':'';
-    return crossing+'<path class="pole-wire '+color+(wrong?' wrong':'')+'" data-wire="'+key+'" d="'+d+'"/>'+
+    return crossing+'<path class="pole-wire '+color+(wrong?' wrong':'')+(selected?' selected-wire':'')+'" data-wire="'+key+'" d="'+d+'"/>'+
       (splice?'<rect class="splice" data-sleeve="'+(group===4?'ground':'bus')+'" x="'+(splice.x-4)+
         '" y="'+(splice.y-2.5)+'" width="8" height="5" rx="1"/>':'')+
-      (editable?'<path class="hit-wire" role="button" tabindex="0" aria-label="刪除 '+esc(connection(s,key))+'" data-action="remove-wire" data-value="'+key+'" d="'+d+'"/>':'');
+      (editable?'<path class="hit-wire" role="button" tabindex="0" aria-pressed="'+Boolean(selected)+'" aria-label="選取 '+esc(connection(s,key))+'" data-action="select-wire" data-value="'+key+'" d="'+d+'"/>':'');
   });
   return presets+segments.join('');
 }
-function poleNode(n,active,zoom,edges) {
+function poleNode(n,active,zoom,edges,peers) {
   const {x,y,id,kind,name}=n;
   const degree=edges.filter(key=>key.split('-').includes(id)).length;
   const shown=kind==='secondary'?name.slice(3):kind==='bus'?name:kind==='tank'?'外殼':
     kind==='rod'?(id==='left'?'左下共用':'右上獨立'):'';
   const lx=kind==='rod'?x+(id==='left'?-28:29):x;
   const ly=kind==='secondary'?y-6:kind==='rod'?y+4:kind==='bus'?y+14:kind==='tank'?(y===500?y-4:y-7):y-9;
-  const selected=active&&exam.selected===id;
+  const selected=active&&exam.selected===id, peer=peers.has(id);
   const badgeX=x+(kind==='la-bottom'||kind==='secondary'&&id.endsWith('3')?-9:kind==='cos-top'?10:8);
   const badgeY=y+(kind==='secondary'?7:kind==='bus'||kind==='rod'?-5:kind==='cos-top'?-4:3);
   return '<g data-node="'+id+'">'+
     label(lx,ly,shown,'text-anchor="middle" class="pole-label '+kind+'"')+dot(x,y)+
+    (peer?'<circle class="connected-peer" cx="'+x+'" cy="'+y+'" r="6"/>':'')+
     (degree>=2?label(badgeX,badgeY,String(degree),'class="degree" text-anchor="middle" data-degree="'+degree+'"'):'')+
     (active?'<rect class="node-hit" x="'+(x-(zoom?9:8))+'" y="'+(y-(zoom?9:8))+'" width="'+
       (zoom?18:16)+'" height="'+(zoom?18:16)+'" rx="3" role="button" tabindex="0" aria-label="'+
-      esc(name+'，'+degree+' 條線')+'" aria-pressed="'+Boolean(selected)+'" data-action="terminal" data-value="'+id+'"/>':'')+
+      esc(name+'，'+degree+' 條線'+(peer?'，已連接，可拆線':''))+'" aria-pressed="'+Boolean(selected)+'" data-action="terminal" data-value="'+id+'"/>':'')+
     '</g>';
 }
 function voltageCaption(q) {
@@ -543,20 +584,26 @@ function diagram(q,a,graded=null,answer=false,interactive=false) {
   const layer=answer&&tab==='lesson'?lessonLayer:0;
   const lengths=answer&&(tab==='lesson'?lessonLengths:exam.lengths);
   const zoom=interactive&&exam.zoom;
+  const peers=new Set(interactive&&exam.selected?editableEdges(s,a).flatMap(key=>{
+    const [first,second]=key.split('-');
+    return first===exam.selected?[second]:second===exam.selected?[first]:[];
+  }):[]);
+  const confirmWire=interactive&&exam.selectedWire?button('×','confirm-wire',exam.selectedWire,null,
+    'id="wire-confirm" hidden aria-label="確認刪除 '+esc(connection(s,exam.selectedWire))+'"'):'';
   const overlay=answer&&tab==='lesson'?'<div class="buttons">'+layers.map((name,i)=>button(name,'layer',i,layer===i)).join('')+'</div>':'';
   const zoomMenu=interactive?'<div class="buttons">'+button('全桿','zoom','full',!zoom)+
     [['高壓','high'],['變壓器','coils'],['低壓與接地','low']].map(([name,id])=>button(name,'zoom',id,zoom===id)).join('')+
     '</div><p class="muted">放大後可在圖內滑動。選兩個端點接線。'+
-    (exam.selected?' 已選 '+esc(s.nodes[exam.selected].name)+'。':'')+'</p>':'';
+    (exam.selected?' 已選 '+esc(s.nodes[exam.selected].name)+'：點紅圈節點可拆線，點其他節點新增連線':'')+'</p>':'';
   const lengthToggle=answer?button('顯示學校裁線長度 (cm)','lengths','',Boolean(lengths)):'';
   return '<figure>'+overlay+lengthToggle+zoomMenu+'<div class="pole-scroll'+(zoom?' zoomed':'')+'"'+
     (interactive?' id="practice-scroll"':'')+'><svg viewBox="40 125 530 680" class="pole'+
     (interactive?' practice':'')+'" role="'+(interactive?'group':'img')+'" aria-label="第三站電桿接線圖">'+
     poleBase(q,s)+poleWires(s,edges,interactive?a:null,layer,graded)+
     s.coils.map(({x,y},i)=>label(x+45,y+(q.primary==='delta'?42:37),'T'+(i+1),'text-anchor="middle" class="pole-label tank-name"')).join('')+
-    Object.values(s.nodes).map(n=>poleNode(n,interactive,zoom,[...edges,...s.fixed.map(([key])=>key)])).join('')+
+    Object.values(s.nodes).map(n=>poleNode(n,interactive,zoom,[...edges,...s.fixed.map(([key])=>key)],peers)).join('')+
     (lengths?cutLabels(s,layer):'')+
-    '</svg></div><figcaption class="legend"><b class="legend-tap">淺藍：高壓引線</b> · <b class="legend-rose">━ 玫紅：COS 跳接 LA</b> · '+
+    '</svg></div>'+confirmWire+'<figcaption class="legend"><b class="legend-tap">淺藍：高壓引線</b> · <b class="legend-rose">━ 玫紅：COS 跳接 LA</b> · '+
     '<b class="legend-orange">橘：一次側</b> · <b class="legend-red">紅：二次側互連、外殼串接</b> · '+
     '<b class="legend-yellow">黃：低壓引接</b> · <b class="legend-purple">紫：LA 下端串接</b> · '+
     '<b class="good">綠：地棒支線</b> · 橘色方塊：C 型套管'+
@@ -600,7 +647,7 @@ function randomQuestion(exclude=0) {
 }
 function start(number,mode) {
   if (mode!=='blitz') blitz=null;
-  exam={number,mode,revealed:mode==='specific'||mode==='sequence',selected:null,zoom:false,
+  exam={number,mode,revealed:mode==='specific'||mode==='sequence',selected:null,selectedWire:null,history:[],wrong:new Set(),zoom:false,
     result:null,compare:false,seen:new Set(),started:performance.now(),
     attempt:{edges:[],prefill:false,groove:''}};
 }
@@ -705,12 +752,13 @@ function signature(a) {
   return JSON.stringify([shownEdges(scenes[exam.number-1],a).sort(),a.groove]);
 }
 function edit(patch) {
-  exam={...exam,attempt:{...exam.attempt,...patch},result:null,compare:false};
+  exam={...exam,attempt:{...exam.attempt,...patch},result:null,compare:false,wrong:new Set(),selectedWire:null};
 }
 function submit() {
   const signatureNow=signature(exam.attempt);
   if ((blitz && exam.result) || exam.seen.has(signatureNow)) return;
-  const result=gradeGraph(exam.number,exam.attempt);
+  const wrong=new Set();
+  const result=gradeGraph(exam.number,exam.attempt,wrong);
   const pass=result.every(item=>item.ok);
   const index=exam.number-1, old=stats[index];
   const errors=Object.fromEntries(Object.keys(errorLabels).map(key=>
@@ -723,7 +771,7 @@ function submit() {
     const outcomes=[...blitz.outcomes,{number:exam.number,pass}];
     blitz={...blitz,outcomes,finished:outcomes.length===blitz.queue.length?performance.now():null};
   }
-  exam={...exam,result,revealed:!blitz,seen:new Set([...exam.seen,signatureNow]),started:performance.now(),selected:null,row:null};
+  exam={...exam,result,wrong,selectedWire:null,revealed:!blitz,seen:new Set([...exam.seen,signatureNow]),started:performance.now(),selected:null,row:null};
 }
 function optionButtons(key,label,options,current,locked) {
   return '<fieldset'+(locked?' disabled':'')+'><legend>'+label+'</legend><div class="buttons">'+
@@ -738,6 +786,7 @@ function renderResult(q) {
     '<ol class="result-list">'+exam.result.map(({label,ok,hint})=>'<li><strong class="'+(ok?'good':'bad')+'">'+
     (ok?'通過':'未通過')+' · '+label+'</strong><br>'+esc(hint)+'</li>').join('')+'</ol>'+
     (blitz ? (blitz.finished===null?button('下一張','blitz-next','',null,'class="action"'):'') :
+      (exam.wrong.size?button('只清除錯線（保留對的）','clear-wrong'):'')+
       button(exam.compare?'收起標準答案':'並列標準答案','compare','',exam.compare))+'</div>'+
     (exam.compare?'<div id="answer" class="panel"><h2>學校範本</h2>'+diagram(q,canonical(q),null,true)+
       '<p>'+equivalentNote(q)+'</p></div>':'');
@@ -764,13 +813,14 @@ function renderExam() {
   const controls='<div class="panel"><h2>接線操作</h2><fieldset'+(locked?' disabled':'')+
     '><legend>接線範圍</legend><div class="buttons">'+
     button('高壓預配／專刷二次側','prefill','',a.prefill)+
-    button('復原新增','undo','',null,hasEditable?'':'disabled')+
     button('清除自接線','clear','',null,hasEditable?'':'disabled')+'</div></fieldset>'+
     optionButtons('groove','紮線',Object.entries(grooveLabels),a.groove,locked)+
     '<div class="buttons">'+button('交卷批改','submit','',null,
       'class="action"'+(locked||exam.seen.has(signature(a))?' disabled':''))+'</div>'+
     '<h3>接線清單</h3>'+wireList(s,a,locked)+'</div>';
-  const attempt='<div id="attempt" class="panel" tabindex="-1"><h2 id="exam-title">'+
+  const attempt='<div id="attempt" class="panel" tabindex="-1"><div id="undo-bar">'+
+    button('↶ 復原','undo','',null,locked||!exam.history.length?'disabled':'')+
+    '</div><h2 id="exam-title">'+
     (blitz?'計時練習':exam.revealed?title(q):'盲抽練習')+'</h2>'+prompt(q)+diagram(q,a,null,false,!locked)+'</div>';
   $('#exam').innerHTML=tools+blitzSummary()+'<div class="split">'+attempt+controls+'</div>'+
     '<div class="split" style="margin-top:12px">'+renderResult(q)+
@@ -808,28 +858,29 @@ function render() {
     action?[...document.querySelectorAll('[data-action]')].find(b=>b.dataset.action===action&&b.dataset.value===value&&b.getClientRects().length):null;
   if (restored?.getClientRects().length) restored.focus({preventScroll:true});
 }
-function addEdges(keys) {
-  const s=scenes[exam.number-1], a=exam.attempt;
-  const existing=new Set([...shownEdges(s,a),...s.fixed.map(([key])=>key)]);
-  const adds=keys.filter(key=>!existing.has(key));
-  if (adds.length) edit({edges:[...a.edges,...adds]});
+function updateEdges(edges,undo=false) {
+  const previous=exam.attempt.edges;
+  if (same(previous,edges)) return;
+  const history=undo?exam.history.slice(0,-1):[...exam.history,previous];
+  edit({edges});
+  exam={...exam,history,selected:null};
 }
-function removeWire(id) {
+function removeEdges(keys) {
   const s=scenes[exam.number-1], a=exam.attempt;
-  if (a.prefill&&s.high.includes(id)) return;
-  if (a.edges.includes(id)) edit({edges:a.edges.filter(key=>key!==id)});
+  const removing=new Set(editableEdges(s,a).filter(key=>keys.has(key)));
+  updateEdges(a.edges.filter(key=>!removing.has(key)));
 }
 function pickTerminal(id) {
-  const from=exam.selected;
-  exam={...exam,selected:from?null:id};
-  if (from&&from!==id) addEdges([keyLink(from,id)]);
+  const from=exam.selected, s=scenes[exam.number-1], a=exam.attempt;
+  exam={...exam,selected:from?null:id,selectedWire:null};
+  updateEdges(toggleEdge(s,a,from,id));
 }
-const editableEdges=(s,a)=>a.edges.filter(key=>!(a.prefill&&s.high.includes(key)));
 function clearWires() {
-  const a=exam.attempt,s=scenes[exam.number-1];
-  const editable=new Set(editableEdges(s,a));
-  edit({edges:a.edges.filter(key=>!editable.has(key))});
-  exam={...exam,selected:null};
+  removeEdges(new Set(exam.attempt.edges));
+  exam={...exam,selected:null,selectedWire:null};
+}
+function undoWires() {
+  if (exam.history.length) updateEdges(exam.history.at(-1),true);
 }
 function wireList(s,a,locked) {
   const fixed=s.fixed.map(([key,points])=>'<li>'+esc(connection(s,key))+
@@ -860,13 +911,17 @@ const actions={
   lengths:()=>{if(tab==='lesson') lessonLengths=!lessonLengths; else exam={...exam,lengths:!exam.lengths};},
   zoom:value=>{exam={...exam,zoom:value==='full'?false:value};},
   prefill:()=>edit({prefill:!exam.attempt.prefill}),
-  undo:()=>removeWire(editableEdges(scenes[exam.number-1],exam.attempt).at(-1)),
+  undo:undoWires,
+  'clear-wrong':()=>removeEdges(exam.wrong),
   clear:clearWires,
   blitz:()=>startBlitz(questions.map((_,i)=>i+1)),
   'blitz-next':nextBlitz,
   retry:()=>startBlitz(blitz.outcomes.filter(item=>!item.pass).map(item=>item.number)),
   groove:value=>edit({groove:value}),
-  'remove-wire':removeWire,
+  'remove-wire':id=>removeEdges(new Set([id])),
+  'select-wire':id=>{exam={...exam,selected:null,selectedWire:id};},
+  'confirm-wire':id=>removeEdges(new Set([id])),
+  'cancel-wire':()=>{exam={...exam,selectedWire:null};},
   terminal:pickTerminal,
   submit,
   compare:()=>{exam={...exam,compare:!exam.compare,lengths:false};},
@@ -897,8 +952,37 @@ function centerRegion(scroller) {
   scroller.scrollTo(scroller.scrollLeft+screen.x-bounds.left-scroller.clientWidth/2,
     scroller.scrollTop+screen.y-bounds.top-scroller.clientHeight/2);
 }
-function activate(control) {
-  const action=control.dataset.action;
+let wireTap=null;
+function positionWireConfirm() {
+  const button=$('#wire-confirm'), scroller=$('#practice-scroll');
+  if (!button||!scroller) return;
+  const path=scroller.querySelector('[data-wire="'+button.dataset.value+'"]');
+  const length=path.getTotalLength(), matrix=path.getScreenCTM();
+  const pointAt=fraction=>{
+    const point=path.getPointAtLength(length*fraction);
+    return new DOMPoint(point.x,point.y).matrixTransform(matrix);
+  };
+  const middle=pointAt(.5);
+  const rect=scroller.getBoundingClientRect(), viewport=window.visualViewport;
+  const left=Math.max(viewport?.offsetLeft??0,rect.left);
+  const top=Math.max(viewport?.offsetTop??0,rect.top,$('#undo-bar').getBoundingClientRect().bottom);
+  const right=Math.min((viewport?.offsetLeft??0)+(viewport?.width??innerWidth),rect.left+scroller.clientWidth);
+  const bottom=Math.min((viewport?.offsetTop??0)+(viewport?.height??innerHeight),rect.top+scroller.clientHeight);
+  button.hidden=right-left<44||bottom-top<44;
+  if (button.hidden) return;
+  const inside=p=>p&&p.x>=left&&p.x<=right&&p.y>=top&&p.y<=bottom;
+  const anchor=inside(middle)?middle:inside(wireTap)?wireTap:
+    Array.from({length:21},(_,i)=>i/20).map(pointAt).find(inside)??middle;
+  button.style.left=Math.min(right-44,Math.max(left,anchor.x-22))+'px';
+  button.style.top=Math.min(bottom-44,Math.max(top,anchor.y-22))+'px';
+}
+window.addEventListener('scroll',positionWireConfirm,true);
+window.addEventListener('resize',positionWireConfirm);
+window.visualViewport?.addEventListener('resize',positionWireConfirm);
+window.visualViewport?.addEventListener('scroll',positionWireConfirm);
+function activate(control,event) {
+  const {action,value}=control.dataset;
+  if (action==='select-wire') wireTap=event?.detail?{x:event.clientX,y:event.clientY}:null;
   const previous=$('#practice-scroll');
   const x=previous?.scrollLeft??0, y=previous?.scrollTop??0;
   actions[action](control.dataset.value);
@@ -907,6 +991,15 @@ function activate(control) {
   if (scroller) {
     if (action==='zoom'&&exam.zoom) centerRegion(scroller);
     else scroller.scrollTo(action==='zoom'?0:x,action==='zoom'?0:y);
+  }
+  positionWireConfirm();
+  if (action==='select-wire'&&!event?.detail) $('#wire-confirm')?.focus({preventScroll:true});
+  if (action==='cancel-wire'&&value) {
+    scroller?.querySelector('[data-action="select-wire"][data-value="'+value+'"]')?.focus({preventScroll:true});
+  }
+  if (['confirm-wire','clear-wrong','remove-wire','undo'].includes(action)&&document.activeElement===document.body) {
+    const undo=$('#undo-bar button');
+    (undo?.disabled?$('#attempt'):undo)?.focus({preventScroll:true});
   }
   if (action==='submit') ($('#blitz-summary')??$('#result')).focus();
   if (['blitz','blitz-next','retry'].includes(action)) $('#attempt').focus();
@@ -942,9 +1035,27 @@ document.addEventListener('click',event=>{
   const target=event.target.closest('[data-action]');
   const control=target?.classList.contains('hit-wire') && event.detail>0 ?
     closestWire(event.clientX,event.clientY) : target;
-  if (control) activate(control);
+  if (control) activate(control,event);
+  else if (exam.selectedWire&&event.target.closest('#practice-scroll')) {
+    activate({dataset:{action:'cancel-wire'}});
+  }
 });
 document.addEventListener('keydown',event=>{
+  if (tab==='exam'&&!(blitz&&exam.result)&&
+      !event.target.closest('form,input,textarea,select,[contenteditable],[role="textbox"]')&&
+      !event.target.isContentEditable) {
+    if (event.key.toLowerCase()==='z'&&(event.metaKey||event.ctrlKey)&&
+        !event.shiftKey&&!event.altKey&&!event.repeat&&exam.history.length) {
+      event.preventDefault();
+      activate({dataset:{action:'undo'}});
+      return;
+    }
+    if (event.key==='Escape'&&exam.selectedWire) {
+      event.preventDefault();
+      activate({dataset:{action:'cancel-wire',value:exam.selectedWire}});
+      return;
+    }
+  }
   if (!(event.target instanceof SVGElement) || !event.target.hasAttribute('data-action') ||
       !['Enter',' '].includes(event.key)) return;
   event.preventDefault();
