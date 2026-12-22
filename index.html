@@ -46,6 +46,23 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .practice .wire,.practice text,.practice circle{pointer-events:none}
 #blitz-clock{font-variant-numeric:tabular-nums}
 [hidden]{display:none!important}
+.pole-scroll{overflow:auto;max-width:100%;overscroll-behavior-inline:contain}
+.pole-scroll.zoomed{max-height:65vh}
+.pole-scroll.zoomed .pole{width:1325px;max-width:none}
+.pole.practice{width:100%}.pole-base{stroke:var(--ink);stroke-width:1.15;fill:var(--panel);stroke-linejoin:round;stroke-linecap:round}
+.pole-base text,.pole-label,.degree{stroke:var(--panel);stroke-width:2.8;paint-order:stroke}
+.pole-base .pole-shaft{stroke:var(--muted);stroke-dasharray:10 6}
+.pole .unused{opacity:.4}.pole .pole-label{font-size:10px}.pole .pole-label.secondary{font-size:8px}
+.pole .degree{fill:var(--accent);font-size:8px}.pole .pole-wire{fill:none;stroke-width:1.9;pointer-events:none}
+.pole .red{stroke:var(--red)}.pole .blue{stroke:#3684c3}.pole .earth{stroke:var(--green)}
+.pole .preset,.pole .wrong{stroke-dasharray:5 3}
+.pole .bridge-under{fill:none;stroke:var(--panel);stroke-width:6}
+.pole .splice{fill:#ec970d;stroke:var(--panel);stroke-width:.65;pointer-events:none}
+.pole .node-hit{fill:transparent;stroke:transparent}.pole .node-hit[aria-pressed="true"]{fill:var(--accent);fill-opacity:.3}
+.pole .hit-wire:focus-visible{stroke:var(--accent)}
+.legend-red{color:var(--red)}.legend-blue{color:#3684c3}
+.wire-list{padding-left:22px}.wire-list li{margin:5px 0}.wire-list button{margin-left:6px}
+.prompt li{margin-bottom:.35rem}.prompt ol{padding-left:24px}
 </style>
 </head>
 <body>
@@ -140,6 +157,131 @@ function grade(number,a) {
     item('groove','紮線',a.groove === q.groove,q.groove === 'top' ? '（四）本題三線，應用頂溝紮線。' : '（四）本題四線，應用邊溝紮線。'),
   ];
 }
+const phaseGeometry = freeze({A:[145,140,128],B:[172,369,320],C:[199,451,414]});
+const presetGeometry = freeze([
+  ['P11-P32',[[136,436],[148,424],[148,357],[464,357],[464,436]],[]],
+  ['CAD-P11',[[156,309],[156,337],[128,337],[128,428],[136,436]],[]],
+  ['CBD-P21',[[348,309],[348,381],[288,381],[288,424],[276,436]],[[348,357]]],
+  ['P12-P21',[[184,436],[184,404],[264,404],[264,424],[276,436]],[]],
+  ['CCD-P31',[[442,309],[442,381],[428,381],[428,424],[416,436]],[[442,357]]],
+  ['P22-P31',[[324,436],[324,404],[404,404],[404,424],[416,436]],[]],
+]);
+function poleScene(q) {
+  const phases=q.primary==='open'?[0,2]:[0,1,2];
+  const apparatus=phases.map(i=>'ABC'[i]);
+  const coils=(q.primary==='delta'?[115,255,395]:[157,356]).map((x,i)=>({
+    x,y:q.primary==='delta'?445:423,phases:primaryConfigs[q.primary].phases[i],
+  }));
+  const nodes={};
+  const add=(id,x,y,kind,name)=>{nodes[id]={id,x,y,kind,name};};
+  const high=[], shorts=[], tanks=[], arresters=[];
+  for (const p of apparatus) {
+    const [y,loop,x]=phaseGeometry[p];
+    add('H'+p,loop,y+8,'phase',p+' 相高壓環');
+    add('L'+p+'U',x,250,'la-top',p+' 相 LA 上端');
+    add('L'+p+'D',x,299,'la-bottom',p+' 相 LA 下端');
+    add('C'+p+'U',x+32,253,'cos-top',p+' 相 COS 上端');
+    add('C'+p+'D',x+28,309,'cos-bottom',p+' 相 COS 下端');
+    high.push(keyLink('H'+p,'C'+p+'U'),keyLink('C'+p+'U','L'+p+'U'));
+    arresters.push('L'+p+'D');
+  }
+  coils.forEach(({x,y,phases},i)=>{
+    const t=i+1;
+    phases.forEach((phase,j)=>{
+      const pin='P'+t+(j+1);
+      add(pin,x+(j?69:21),y-9,'bushing','T'+t+' 套管 '+(j+1));
+      if (q.primary!=='delta') high.push(keyLink('C'+'ABC'[phase]+'D',pin));
+    });
+    ['1','3','2','4'].forEach((number,j)=>add(t+number,x+14+j*21,y+17,'secondary',terminal(t+number)));
+    add('G'+t,x+45,y+55,'tank','T'+t+' 外殼');
+    shorts.push(keyLink(t+'3',t+'2'));
+    tanks.push('G'+t);
+  });
+  rowsFor(q).forEach((name,i)=>add('R'+i,489-i*23,604+34*i,'bus','Nabc'[i]+' '+name));
+  add('left',238,744,'rod','左側獨立地棒');
+  add('right',355,772,'rod','右側共用地棒');
+  return {nodes,apparatus,coils,high,shorts,tanks,arresters,
+    locked:q.primary==='delta'?presetGeometry:[],
+    solution:[...high,...shorts,...q.links,...q.lv.map((p,i)=>keyLink(p,'R'+i)),
+      ...tanks.slice(1).map((p,i)=>keyLink(tanks[i],p)),keyLink(tanks[0],'right'),
+      ...arresters.slice(1).map((p,i)=>keyLink(arresters[i],p)),keyLink(arresters[0],'left'),'R0-right']};
+}
+const scenes=freeze(questions.map(poleScene));
+function gradeGraph(number,a) {
+  const q=questions[number-1], s=scenes[number-1];
+  const expected=new Set(s.high);
+  const edges=new Set(a.prefill?s.high:[]);
+  const actual=new Set();
+  const groups={links:[],lv:[],tank:[],la:[],system:[],primary:[]};
+  const issues=[];
+  const describe=id=>s.nodes[id]?.name??id;
+  const issue=(key,hint)=>issues.push({key,label:'接線檢查',ok:false,hint});
+  for (const raw of a.edges) {
+    const [u,v,...rest]=typeof raw==='string'?raw.split('-'):[];
+    const key=keyLink(u,v), names=[u,v].map(describe).join(' ↔ ');
+    if (!Object.hasOwn(s.nodes,u)||!Object.hasOwn(s.nodes,v)||u===v||rest.length) {
+      issue('links','端點無效：'+String(raw));
+    } else if (actual.has(key)||s.locked.some(([id])=>id===key)) {
+      issue('links','重複接線：'+names);
+    } else {
+      actual.add(key);
+      edges.add(key);
+    }
+  }
+  const inSet=(id,list)=>list.includes(id);
+  const touches=(pair,kind)=>pair.some(id=>s.nodes[id].kind===kind);
+  for (const key of edges) {
+    if (s.shorts.includes(key)) continue;
+    const pair=key.split('-'), [u,v]=pair;
+    if (pair.every(id=>s.nodes[id].kind==='secondary')) groups.links.push(key);
+    else if (touches(pair,'secondary')&&touches(pair,'bus')) groups.lv.push(key);
+    else if (pair.every(id=>inSet(id,[...s.tanks,'right']))) groups.tank.push(key);
+    else if (pair.every(id=>inSet(id,[...s.arresters,'left']))) groups.la.push(key);
+    else if (key==='R0-right') groups.system.push(key);
+    else if (expected.has(key)) groups.primary.push(key);
+    else {
+      const group=touches(pair,'tank')?'tank':touches(pair,'la-bottom')?'la':
+        touches(pair,'rod')||touches(pair,'bus')?'system':'primary';
+      issue(group,'不允許：'+describe(u)+' ↔ '+describe(v));
+    }
+  }
+  const describeEdge=key=>key.split('-').map(describe).join(' ↔ ');
+  for (const key of s.high) {
+    if (!edges.has(key)) issue(key.includes('CBD-')&&q.primary==='vv'?'bTie':'primary','缺少：'+describeEdge(key));
+  }
+  function grounded(keys,nodes,rod,group) {
+    const branches=keys.filter(key=>key.split('-').includes(rod));
+    const chain=keys.filter(key=>!branches.includes(key));
+    const reached=new Set([nodes[0]]);
+    for (const _ of nodes) for (const key of chain) {
+      const [x,y]=key.split('-');
+      if (reached.has(x)||reached.has(y)) {reached.add(x);reached.add(y);}
+    }
+    const ok=branches.length===1&&chain.length===nodes.length-1&&reached.size===nodes.length;
+    if (!ok) issue(group,'須串接 '+nodes.map(describe).join('、')+'，且只有一條直達'+describe(rod)+
+      '；目前：'+(keys.map(describeEdge).join('、')||'未接'));
+    return ok;
+  }
+  const lv=q.lv.map((_,i)=>{
+    const feeders=groups.lv.filter(k=>k.split('-').includes('R'+i));
+    if (feeders.length!==1) issue('lv',describe('R'+i)+'須恰有一條引接；目前：'+(feeders.map(describeEdge).join('、')||'未接'));
+    return feeders.length===1?feeders[0].split('-')[0]:'';
+  });
+  const projected={primary:groups.primary.length===s.high.length?q.primary:'',bTie:s.high
+    .filter(k=>k.startsWith('CBD-')).every(k=>edges.has(k))?'shared':'',links:groups.links,
+    lv,shorts:s.shorts.map(k=>edges.has(k)),groove:a.groove,
+    tank:grounded(groups.tank,s.tanks,'right','tank')?'right':'',
+    la:grounded(groups.la,s.arresters,'left','la')?'left':'',system:groups.system.length?'right':''};
+  const results=grade(number,projected);
+  for (const item of results) {
+    if (item.ok) continue;
+    if (item.key==='links') item.hint+=' 目前：'+(groups.links.map(describeEdge).join('、')||'未接');
+    if (item.key==='lv') item.hint+=' 目前：'+groups.lv.map(describeEdge).join('、')+'。'+
+      (number===2||number===4 ? ['R1','R2'].some(id=>groups.lv.includes(keyLink('24',id)))?
+        'T2 X4 對中性線為 190V 高腳，不能接燈力列。':'' : '');
+  }
+  return [...results,...issues];
+}
 </script>
 <script>
 const $ = selector => document.querySelector(selector);
@@ -152,133 +294,151 @@ const select = (id,label,options,value) => '<label>'+label+'<select id="'+id+'">
 const title = q => '試題'+q.name;
 const terminals = ['1','3','2','4'];
 const groundLabels = {la:'避雷器接地',tank:'外殼接地',system:'低壓系統接地'};
-const groundOptions = [['','未接'],['left','左側獨立地棒'],['right','右側共用地棒']];
 const grooveLabels = {top:'頂溝紮線',side:'邊溝紮線'};
 const nameList = ids => ids.map(terminal).join('、');
 const label = (x,y,name,extra='') => '<text x="'+x+'" y="'+y+'" '+extra+'>'+esc(name)+'</text>';
-const dot = (x,y) => '<circle cx="'+x+'" cy="'+y+'" r="3"/>';
-const box = (x,y,width,height) => '<rect class="box" x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'" rx="5"/>';
-const wire = (d,status='',id='') => '<path class="wire '+status+'" d="'+d+'"'+
-  (id?' data-wire="'+id+'"':'')+'/>';
-const sleeve = (x,y,kind,status) => '<rect data-sleeve="'+kind+'" class="box wire '+status+
-  '" x="'+(x-6)+'" y="'+(y-4)+'" width="12" height="8" rx="3"/>';
-const bushing = (x,status) => '<rect data-bushing="" class="box wire '+status+
-  '" x="'+(x-4)+'" y="173" width="8" height="10" rx="2"/>';
-const point = id => [60+(Number(id[0])-1)*176+terminals.indexOf(id[1])*26,233];
-const lvY = i => 338+i*28;
-const lvX = i => 188+i*78;
-const primaryPhaseX = [122,310,498];
-const groundX = {left:23,right:597,'via-lv':520};
-
-function drawPrimary(a,status,showMissing=false) {
-  const phases = primaryConfigs[a.primary]?.phases ?? [];
-  const used = [...new Set(phases.flat())].sort();
-  const rails = primaryPhaseX.map((x,i)=> label(18,23+i*22,['A','B','C'][i]) +
-    wire('M36 '+(19+i*22)+' H584'));
-  const devices = used.map(i=>{
-    const x = primaryPhaseX[i], y=19+i*22;
-    const jumper='<g data-cos-jumper="">'+wire('M'+x+' 89 H'+(x+41),status)+'</g>';
-    return box(x-17,89,34,24)+label(x-11,106,'COS')+box(x+25,89,32,24)+label(x+32,106,'LA')+
-      wire('M'+x+' '+y+' V89',status)+jumper+dot(x,y)+dot(x,89);
+const dot = (x,y,r=2.5) => '<circle cx="'+x+'" cy="'+y+'" r="'+r+'"/>';
+const rect = (x,y,w,h) => '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'"/>';
+const ellipse = (x,y,rx,ry) => '<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'"/>';
+const path = d => '<path d="'+d+'"/>';
+const line = (x,y,a,b) => path('M'+x+' '+y+'L'+a+' '+b);
+const sceneFor=q=>scenes[questions.indexOf(q)];
+const connection=(s,key)=>key.split('-').map(id=>s.nodes[id].name).join(' ↔ ');
+function cutout(x,y) {
+  return rect(x-3,y,6,19)+[3,8,13,18].map(d=>ellipse(x,y+d,6.5,2.1)).join('');
+}
+function cosBack(x) {
+  return '<g transform="translate('+x+' 0)">'+
+    path('M4 260C13 260 10 244 20 244C28 244 25 253 32 253')+
+    cutout(32,254)+cutout(28,289)+
+    path('M38 256C57 250 63 260 60 274M38 260C53 255 58 260 55 273'+
+      'M55 289C54 303 52 319 44 319C36 319 32 314 33 308M51 289C50 301 49 314 44 314C39 314 37 310 37 307')+
+    dot(60,274,1.5)+dot(52,306,1.5)+'</g>';
+}
+function porcelain(x) {
+  return rect(x-3,255,6,36)+[258,264,270,276,282,288].map(y=>ellipse(x,y,6.5,2.2)).join('')+
+    line(x,250,x,254)+line(x,292,x,299);
+}
+function transformer({x,y,phases},i) {
+  return phases.map((_,j)=>{
+    const cx=x+(j?69:21);
+    return path('M'+(cx-3.5)+' '+y+'L'+cx+' '+(y-7)+'L'+(cx+3.5)+' '+y+'M'+cx+' '+(y-7)+'v-2');
+  }).join('')+rect(x,y,90,4)+rect(x+4,y+4,82,67)+rect(x+10,y+71,14,6)+rect(x+66,y+71,14,6)+
+    label(x+45,y+39,'T'+(i+1),'text-anchor="middle"');
+}
+function poleBase(q,s) {
+  const rods=[['left',720],['right',757]].map(([id,top])=>{
+    const {x,y}=s.nodes[id];
+    return rect(x-3,top,6,y-top+5)+line(x,y,x,y+9)+line(x-9,y+9,x+9,y+9)+
+      line(x-6,y+12,x+6,y+12)+line(x-3,y+15,x+3,y+15);
+  }).join('');
+  const rails=Object.entries(phaseGeometry).map(([p,[y,x]])=>line(70,y,516,y)+label(51,y+4,p)+
+    (s.apparatus.includes(p)?path('M'+(x-9)+' '+y+'v8h18v-8'):'')).join('');
+  const buses=[...'Nabc'].map((id,i)=>{
+    const y=604+34*i;
+    return '<g'+(i>=q.lv.length?' class="unused"':'')+'>'+line(54,y,532,y)+
+      label(526,y-5,id+(i>=q.lv.length?' 未使用':''),'text-anchor="end"')+'</g>';
+  }).join('');
+  return '<g class="pole-base"><path class="pole-shaft" d="M281 130V794M316 130V794"/>'+rails+
+    s.apparatus.map(p=>cosBack(phaseGeometry[p][2])).join('')+rect(109,273,374,17)+
+    path('M483 273L488 277V290H483Z')+line(109,286,483,286)+
+    s.apparatus.map(p=>porcelain(phaseGeometry[p][2])).join('')+s.coils.map(transformer).join('')+
+    rods+buses+'</g>';
+}
+function presetPath(points,bridges) {
+  let d='M'+points[0].join(' ');
+  points.slice(1).forEach(([x,y],i)=>{
+    const [px,py]=points[i];
+    for (const [bx,by] of bridges) {
+      if (px===x&&bx===x&&py<by-3.4&&y>by+3.4) {
+        d+='L'+x+' '+(by-3.4)+'a3.4 3.4 0 0 1 0 6.8';
+      }
+    }
+    d+='L'+x+' '+y;
   });
-  const leads = phases.flatMap((pair,i)=>pair.map((phase,j)=>{
-    const x=primaryPhaseX[phase], to=75+i*176+j*66;
-    const missing=a.primary==='vv' && i===1 && j===0 && a.bTie!=='shared';
-    const lead=missing&&!showMissing?'':wire('M'+x+' 113 V'+(135+phase*10)+' H'+to+' V173',missing?'missing':status);
-    return lead+bushing(to,missing?'':status);
-  }));
-  const forks=used.filter(phase=>phases.filter(pair=>pair.includes(phase)).length>1 &&
-    !(a.primary==='vv' && phase===1 && a.bTie!=='shared'))
-    .map(phase=>dot(primaryPhaseX[phase],135+phase*10));
-  return rails.concat(devices,leads,forks).join('');
+  return d;
 }
-function drawTransformers(q,a,status) {
-  return Array.from({length:countFor(q)},(_,i)=>{
-    const x=60+i*176;
-    const jumper=status('short'+i,a.shorts[i]);
-    return box(x-20,183,122,75)+label(x-10,202,'T'+(i+1))+
-      terminals.map((pin,j)=>label(x-8+j*26,224,'X'+pin)+dot(x+j*26,233)).join('')+
-      (jumper ? wire('M'+(x+26)+' 233 v12 h26 v-12',jumper+' jumper','short'+i) : '')+
-      dot(x+89,258);
-  }).join('');
-}
-function drawLinks(q,a,results) {
-  const normalized = normalizedLinks(a.links);
-  const candidates = q.type === 'Δ–Y' ? starTrees : [q.links];
-  const reference = [...candidates].sort((x,y)=>
-    y.filter(link=>normalized.includes(link)).length-x.filter(link=>normalized.includes(link)).length)[0];
-  const missing = results ? reference.filter(link=>!normalized.includes(link)) : [];
-  const links = a.links.map(link=>[link,results?(reference.includes(link)?'correct':'wrong'):'selected'])
-    .concat(missing.map(link=>[link,'missing']));
-  return links.map(([link,status],i)=>{
-    const [[x,y],[to]] = link.split('-').map(point);
-    return wire('M'+x+' '+y+' V'+(276+i*9)+' H'+to+' V'+y,status,link);
-  }).join('');
-}
-function drawRows(q,a,results) {
-  const valid = results?.find(item=>item.key==='lv').ok;
-  return rowsFor(q).map((role,i)=>{
-    const y=lvY(i), x=lvX(i), id=a.lv[i];
-    const route = (pin,status) => {
-      const [from,top]=point(pin);
-      return wire('M'+from+' '+top+' C'+from+' 303 '+x+' 300 '+x+' '+y,status,'lv'+i)+sleeve(x,y,'lv',status);
-    };
-    const matches = valid || (results?.find(item=>item.key==='links').ok && id === q.lv[i]);
-    const attempted = id ? route(id,results?(matches?'correct':'wrong'):'selected') : '';
-    const missing = results && !matches && id !== q.lv[i] ? route(q.lv[i],'missing') : '';
-    return label(41,y+4,role)+wire('M162 '+y+' H565')+missing+attempted;
-  }).join('');
-}
-function groundBranch(key,rod,q,a,status) {
-  const x=groundX[rod];
-  if (key === 'la') {
-    const phases=primaryConfigs[a.primary]?.phases ?? [];
-    const xs=[...new Set(phases.flat())].sort().map(i=>primaryPhaseX[i]+41);
-    return wire(xs.map(pin=>'M'+pin+' 113 V125 H'+x).join(' ')+' M'+x+' '+(xs.length?125:298)+' V456',status,'la');
+function poleRoute(u,v) {
+  if (u.kind==='rod') return poleRoute(v,u);
+  if (v.kind==='rod') {
+    const lane=v.id==='left'?v.x-15:u.kind==='bus'?v.x+17:v.x-17;
+    const leadY=u.kind==='tank'?u.y+32:u.y;
+    return 'M'+u.x+' '+u.y+'V'+leadY+'H'+lane+'V'+(v.y-10)+'L'+v.x+' '+v.y;
   }
-  if (key === 'tank') {
-    const xs=Array.from({length:countFor(q)},(_,i)=>149+i*176);
-    const drop=rod==='right'?580:rod==='left'?34:x;
-    const branch=xs.map(pin=>'M'+pin+' 258 V267 H'+drop).join(' ');
-    const end=rod==='via-lv'?' V338':' V444 L'+x+' 456';
-    return wire(branch+' M'+drop+' 267'+end,status,'tank');
+  const dx=v.x-u.x, dy=v.y-u.y;
+  if (u.kind===v.kind&&u.kind!=='bushing') {
+    const offset=u.kind==='secondary'?(Math.abs(dx)<25?-13:42+Number(u.id[1])*6):14;
+    return 'M'+u.x+' '+u.y+'C'+u.x+' '+(u.y+offset)+' '+v.x+' '+(v.y+offset)+' '+v.x+' '+v.y;
   }
-  return wire('M545 338 H'+x+' V456',status,'system')+
-    sleeve(545,338,'system',status)+label(490,323,'接地 C 型');
+  const middle=u.y+dy*.5;
+  return 'M'+u.x+' '+u.y+'C'+u.x+' '+middle+' '+v.x+' '+middle+' '+v.x+' '+v.y;
 }
-function drawGrounds(q,a,results) {
-  const branches= Object.keys(grounds).map(key=>{
-    const rod=a[key];
-    if (!results) return rod ? groundBranch(key,rod,q,a,'selected') : '';
-    return (rod && rod !== grounds[key] ? groundBranch(key,rod,q,a,'wrong') : '')+
-      groundBranch(key,grounds[key],q,a,rod===grounds[key]?'ground correct':'missing');
+function wireClass(u,v) {
+  const kinds=[u.kind,v.kind];
+  if (kinds.includes('rod')||kinds.every(k=>k==='tank'||k==='la-bottom')) return [4,kinds.includes('rod')||kinds.every(k=>k==='tank')?'earth':'blue'];
+  if (kinds.includes('bus')) return [3,'red'];
+  if (kinds.includes('secondary')) return [2,'red'];
+  return [1,kinds.includes('la-top')?'blue':'red'];
+}
+const shownEdges=(s,a)=>[...new Set([...(a.prefill?s.high:[]),...a.edges])];
+function poleWires(s,edges,attempt,layer,graded) {
+  const presets=layer===0||layer===1?s.locked.map(([key,points,humps])=>{
+    const d=presetPath(points,humps);
+    return (humps.length?'<path class="bridge-under" d="'+d+'"/>':'')+
+      '<path class="pole-wire red preset" data-locked="'+key+'" d="'+d+'"/>';
+  }).join(''):'';
+  const segments=edges.map(key=>{
+    const [u,v]=key.split('-').map(id=>s.nodes[id]);
+    const [group,color]=wireClass(u,v);
+    if (layer&&layer!==group) return '';
+    const d=poleRoute(u,v), editable=attempt&&!(attempt.prefill&&s.high.includes(key));
+    const bus=[u,v].find(n=>n.kind==='bus');
+    const splice=bus?(group===4?{x:bus.x-12,y:bus.y}:bus):null;
+    const wrong=graded?.some(item=>!item.ok&&item.hint.includes(connection(s,key)));
+    return '<path class="pole-wire '+color+(wrong?' wrong':'')+'" data-wire="'+key+'" d="'+d+'"/>'+
+      (splice?'<rect class="splice" data-sleeve="'+(group===4?'ground':'bus')+'" x="'+(splice.x-4)+
+        '" y="'+(splice.y-2.5)+'" width="8" height="5" rx="1"/>':'')+
+      (editable?'<path class="hit-wire" role="button" tabindex="0" aria-label="刪除 '+esc(connection(s,key))+'" data-action="remove-wire" data-value="'+key+'" d="'+d+'"/>':'');
   });
-  return branches.join('')+wire('M23 456 v18 m-13 0 h26 m-21 5 h16 m-12 5 h8')+
-    wire('M597 456 v18 m-13 0 h26 m-21 5 h16 m-12 5 h8')+
-    label(40,476,'左側獨立地棒')+label(580,476,'右側共用地棒','text-anchor="end"');
+  return presets+segments.join('');
 }
-function diagram(q,a,results=null,answer=false) {
-  const status=(key,on)=>{
-    if (answer) return on?'correct':'';
-    if (results) return on?'correct':'missing';
-    return on?'selected':'';
-  };
-  const voltages = q.type==='Δ–Y' ? '燈力對中性線 220V · 線間 380V' :
-    q.lv.length===4 ? '燈力對中性線 110V · 線間 220V · 力線對中性線 190V 高腳！' : '線間 220V';
-  return '<figure><svg viewBox="0 0 620 498" role="img" aria-label="'+
-    (answer?'標準結線圖':'目前接線圖')+'">'+
-    drawPrimary(a,answer?'correct':results?(a.primary===q.primary?'correct':'wrong'):'selected',Boolean(results))+
-    (results && a.primary!==q.primary ? drawPrimary(canonical(q),'missing') : '')+
-    drawTransformers(q,a,status)+drawLinks(q,a,answer?[]:results)+drawRows(q,a,answer?grade(questions.indexOf(q)+1,a):results)+
-    (answer ? drawGrounds(q,a,grade(questions.indexOf(q)+1,a)) : drawGrounds(q,a,results))+
-    (a.groove ? label(578,291,grooveLabels[a.groove],'text-anchor="end"') : '')+
-    (answer || results ? label(42,445,voltages) : '')+
-    '</svg><figcaption class="legend">'+(answer ? 'V3 標準列序 · 綠色為接線與接地路徑' :
-      '<b class="bad">紅實線 選接</b> · <b class="good">綠實線 正確</b> · <b class="missing-text">黃點線 缺接</b> · <b class="bad">紅虛線 錯接</b>')+
-    ' · 一次側交叉無圓點表示不相接 · 低壓橢圓為 C 型套管</figcaption></figure>';
+function poleNode(n,active,zoom,edges) {
+  const {x,y,id,kind,name}=n;
+  const degree=edges.filter(key=>key.split('-').includes(id)).length;
+  const shown=kind==='secondary'?name.slice(3):kind==='bus'?name:kind==='tank'?'外殼':
+    kind==='rod'?(id==='left'?'左獨立':'右共用'):kind==='la-top'?'LA 上':kind==='cos-top'?'COS 上':kind==='la-bottom'?'LA 下':kind==='cos-bottom'?'COS 下':'';
+  const ly=kind==='secondary'?y-6:kind==='rod'?y+29:kind==='bus'?y+14:kind.endsWith('-bottom')?y+15:kind==='tank'?y-7:y-9;
+  const selected=active&&exam.selected===id;
+  return '<g data-node="'+id+'">'+
+    label(x,ly,shown,'text-anchor="middle" class="pole-label '+kind+'"')+dot(x,y)+
+    (degree>=2?label(x+5,y+9,String(degree),'class="degree" data-degree="'+degree+'"'):'')+
+    (active?'<rect class="node-hit" x="'+(x-(zoom?9:8))+'" y="'+(y-(zoom?9:8))+'" width="'+
+      (zoom?18:16)+'" height="'+(zoom?18:16)+'" rx="3" role="button" tabindex="0" aria-label="'+
+      esc(name+'，'+degree+' 條線')+'" aria-pressed="'+Boolean(selected)+'" data-action="terminal" data-value="'+id+'"/>':'')+
+    '</g>';
 }
-const storageKey='station3-mastery-v1';
+let lessonLayer=0;
+const layers=['全部顯示','1. 一次側高壓','2. 二次側互連','3. 低壓引接','4. 接地系統'];
+function diagram(q,a,graded=null,answer=false,interactive=false) {
+  const s=sceneFor(q), edges=answer?s.solution:shownEdges(s,a);
+  const layer=answer&&tab==='lesson'?lessonLayer:0;
+  const zoom=interactive&&exam.zoom;
+  const overlay=answer&&tab==='lesson'?'<div class="buttons">'+layers.map((name,i)=>button(name,'layer',i,layer===i)).join('')+'</div>':'';
+  const zoomMenu=interactive?'<div class="buttons">'+button('全桿','zoom','full',!zoom)+
+    [['高壓','high'],['變壓器','coils'],['低壓與接地','low']].map(([name,id])=>button(name,'zoom',id,zoom===id)).join('')+
+    '</div><p class="muted">放大後可在圖內滑動。選兩個端點接線。'+
+    (exam.selected?' 已選 '+esc(s.nodes[exam.selected].name)+'。':'')+'</p>':'';
+  return '<figure>'+overlay+zoomMenu+'<div class="pole-scroll'+(zoom?' zoomed':'')+'"'+
+    (interactive?' id="practice-scroll"':'')+'><svg viewBox="40 125 530 680" class="pole'+
+    (interactive?' practice':'')+'" role="'+(interactive?'group':'img')+'" aria-label="第三站電桿接線圖">'+
+    poleBase(q,s)+poleWires(s,edges,interactive?a:null,layer,graded)+
+    Object.values(s.nodes).map(n=>poleNode(n,interactive,zoom,[...edges,...s.locked.map(([key])=>key)])).join('')+
+    '</svg></div><figcaption class="legend"><b class="legend-red">紅：主迴路</b> · <b class="legend-blue">藍：避雷器</b> · '+
+    '<b class="good">綠：地棒支線</b> · <b class="missing-text">橘：C 型套管</b>'+
+    (s.locked.length?' · 虛線：一次側預配 Δ（跨線弧不相接）':'')+'</figcaption></figure>';
+}
 let storageAvailable=true;
+const storageKey='station3-mastery-v1';
 function readStorage(key) {
   try { return localStorage.getItem(key); }
   catch { storageAvailable=false; return null; }
@@ -312,12 +472,10 @@ function randomQuestion(exclude=0) {
   return pool[Math.floor(Math.random()*pool.length)];
 }
 function start(number,mode) {
-  const q=questions[number-1];
   if (mode!=='blitz') blitz=null;
-  exam={number,mode,revealed:mode==='specific'||mode==='sequence',selected:null,row:null,
+  exam={number,mode,revealed:mode==='specific'||mode==='sequence',selected:null,zoom:false,
     result:null,compare:false,seen:new Set(),started:performance.now(),
-    attempt:{primary:'',bTie:'',links:[],shorts:Array(countFor(q)).fill(false),
-      lv:q.lv.map(()=>''),tank:'',system:'',la:'',groove:''}};
+    attempt:{edges:[],prefill:false,groove:''}};
 }
 function startBlitz(numbers) {
   const queue=[...numbers];
@@ -350,13 +508,47 @@ function fireWeak() {
   const tied=pool.filter(([s])=>score(s)===score(first)&&s.attempts===first.attempts);
   start(tied[Math.floor(Math.random()*tied.length)][1],'weak');
 }
+const examText = [
+  [
+    "系統電壓 3φ4W 6.6/11.4KV，以二具 11.4KV/110-200V（雙套管）變壓器做 V－V 接線，二次電壓 3φ3W 220 V（低壓側三相 V 共用點接地 ⏚）",
+    "桿上低壓線，由上而下分別為被接地、力、力。",
+    "鋼心鋁線裝腳礙子頂溝紮線。施作 B 相。",
+    "銅線軸型礙子終端紮線。"
+  ],
+  [
+    "系統電壓 3φ4W 6.6/11.4KV，以二具 11.4KV/110-200V（雙套管）變壓器做 V－V 接線，二次電壓 3φ4W 110 / 220 V 燈力併供（低壓側三相三線 V 一線捲中性點接地 ⏚）",
+    "桿上低壓線，由上而下分別為被接地（中性線）、燈力、燈力、力。",
+    "鋼心鋁線裝腳礙子邊溝紮線。施作 B 相。",
+    "銅線軸型礙子終端紮線。"
+  ],
+  [
+    "系統電壓 3φ4W 6.6/11.4KV，以三具 11.4KV/110-200V（雙套管）變壓器做 Δ－Δ 接線，二次電壓 3φ3W 220 V（低壓側三相三線 Δ 接地 ⏚）",
+    "桿上低壓線，由上而下分別為被接地、力、力。",
+    "鋼心鋁線裝腳礙子頂溝紮線。施作 B 相。",
+    "銅線軸型礙子終端紮線。"
+  ],
+  [
+    "系統電壓 3φ4W 6.6/11.4KV，以二具 6.6KV/110-200V（單套管）變壓器做 Λ（開 Y）－V 接線，二次電壓 3φ4W 110 / 220 V，燈力併供（低壓側三相三線 V 一線捲中性點接地 ⏚）",
+    "桿上低壓線，由上而下分別為被接地（中性線）、燈力、燈力、力。",
+    "鋼心鋁線裝腳礙子邊溝紮線。施作 B 相。",
+    "銅線軸型礙子終端紮線。"
+  ],
+  [
+    "系統電壓 3φ4W 6.6/11.4KV，以二具 6.6KV/110-200V（單套管）變壓器做 Λ（開 Y）－V 接線，二次電壓 3φ3W 220 V，（低壓側三相 V 共用點接地 ⏚）",
+    "桿上低壓線，由上而下分別為被接地、力、力。",
+    "鋼心鋁線裝腳礙子頂溝紮線。施作 B 相。",
+    "銅線軸型礙子終端紮線。"
+  ],
+  [
+    "系統電壓 3φ3W 6.6/11.4KV，以三具 11.4KV/110-200V（雙套管）變壓器做 Δ－Y 接線，二次電壓 3φ4W 220 V / 380 V（低壓側三相 Y 中性點直接接地 ⏚）",
+    "桿上低壓線，由上而下分別為被接地（中性線）、燈力、燈力、燈力。",
+    "鋼心鋁線裝腳礙子邊溝紮線。施作 B 相。",
+    "銅線軸型礙子終端紮線。"
+  ]
+]
 function prompt(q) {
-  const n=countFor(q);
-  return '<div class="prompt"><p class="primary-text"><strong>'+n+' 具 · '+
-    (q.primary==='open'?'6.6kV 單套管':'11.4kV 雙套管')+'</strong></p>'+
-    '<p class="secondary-text"><strong>'+esc(q.type)+' · '+esc(q.supply)+'</strong></p>'+
-    '<p class="ground-text">'+esc(q.ground)+'</p>'+
-    '<p class="order-text">低壓列序（上 → 下）　'+rowsFor(q).join(' → ')+'</p></div>';
+  return '<div class="prompt"><p>（檢定時間：九十分鐘）</p><ol>'+
+    examText[questions.indexOf(q)].map(row=>'<li>'+esc(row)+'</li>').join('')+'</ol></div>';
 }
 function renderLesson() {
   const q=questions[lesson-1], a=canonical(q);
@@ -364,7 +556,7 @@ function renderLesson() {
     '<div class="panel"><h2>三步推線</h2><ol class="flow">'+
     '<li><strong>一次側</strong><br>'+primaryConfigs[q.primary].label+'。'+
     primaryConfigs[q.primary].phases.map((p,i)=>'T'+(i+1)+' 接 '+p.map(x=>['A','B','C'][x]).join('–')).join('，')+'。'+(q.primary==='delta'?'一次側 Δ 接於術科場地已預接。':'')+'</li>'+
-    '<li><strong>二次側</strong><br>實場預裝 X3–X2 短接片，本模擬練習切換。二次側跨接 '+q.links.map(x=>nameList(x.split('-'))).join('；')+'。</li>'+
+    '<li><strong>二次側</strong><br>每具變壓器都要接上 X3–X2 短接片。二次側跨接 '+q.links.map(x=>nameList(x.split('-'))).join('；')+'。</li>'+
     '<li><strong>配低壓列與接地</strong><br>'+nameList(q.lv)+'。'+grooveLabels[q.groove]+'。'+equivalentNote(q)+'</li></ol>'+
     '<h3>重大缺點</h3><ul class="flow">'+
     '<li>（二）結線或低壓線配置不合題意。</li><li>（四）紮線錯誤。</li>'+
@@ -383,7 +575,7 @@ function renderLesson() {
     }).join('')+'</tbody></table><p class="muted">快速檢查：奇數題三線用頂溝紮線，偶數題四線用邊溝紮線。</p></div>';
 }
 function signature(a) {
-  return JSON.stringify({...a,links:normalizedLinks(a.links)});
+  return JSON.stringify([shownEdges(scenes[exam.number-1],a).sort(),a.groove]);
 }
 function edit(patch) {
   exam={...exam,attempt:{...exam.attempt,...patch},result:null,compare:false};
@@ -391,7 +583,7 @@ function edit(patch) {
 function submit() {
   const signatureNow=signature(exam.attempt);
   if ((blitz && exam.result) || exam.seen.has(signatureNow)) return;
-  const result=grade(exam.number,exam.attempt);
+  const result=gradeGraph(exam.number,exam.attempt);
   const pass=result.every(item=>item.ok);
   const index=exam.number-1, old=stats[index];
   const errors=Object.fromEntries(Object.keys(errorLabels).map(key=>
@@ -412,53 +604,6 @@ function optionButtons(key,label,options,current,locked) {
 }
 const practicePin = id => [43+terminals.indexOf(id[1])*72,63+(Number(id[0])-1)*69];
 const practiceBus = (q,i) => [187,73+countFor(q)*69+i*57];
-function svgTarget(action,value,name,x,y,width,height,pressed,locked,node) {
-  return '<rect '+(node?'data-node="'+value+'"':'')+' class="node-hit" x="'+x+'" y="'+y+'" rx="8" width="'+width+
-    '" height="'+height+'"'+(locked?'':' role="button" tabindex="0" data-action="'+action+'" data-value="'+value+
-    '" aria-label="'+esc(name)+'" aria-pressed="'+pressed+'"')+'/>';
-}
-function practiceWires(q,a,locked) {
-  const removable=(id,name,d)=>{
-    const result=exam.result;
-    const status=result?(result.find(item=>item.key===(id.startsWith('lv')?'lv':'links')).ok?'correct':'wrong'):'selected';
-    return wire(d,status,id)+(locked?'':'<path class="hit-wire" data-action="remove-wire" data-value="'+id+
-      '" role="button" tabindex="0" aria-label="'+esc('拆除 '+name)+'" d="'+d+'"/>');
-  };
-  const links=a.links.map(link=>{
-    const [first,second]=link.split('-');
-    const [x,y]=practicePin(first), [toX,toY]=practicePin(second);
-    const d=y===toY?'M'+x+' '+y+' Q'+((x+toX)/2)+' '+(y+70)+' '+toX+' '+toY:
-      'M'+x+' '+y+' L'+toX+' '+toY;
-    return removable(link,terminal(first)+' 至 '+terminal(second),d);
-  });
-  const low=a.lv.map((pin,i)=>{
-    if (!pin) return '';
-    const [x,y]=practicePin(pin), [toX,toY]=practiceBus(q,i);
-    return removable('lv'+i,terminal(pin)+' 至低壓第 '+(i+1)+' 列',
-      'M'+x+' '+y+' C'+x+' '+(toY-25)+' 115 '+toY+' '+toX+' '+toY);
-  });
-  return links.concat(low).join('');
-}
-function practiceSvg(q,a,locked) {
-  const banks=a.shorts.map((on,i)=>{
-    const y=55+i*69;
-    const pins=terminals.map((pin,j)=>{
-      const id=String(i+1)+pin, x=43+j*72;
-      return svgTarget('terminal',id,terminal(id),x-23,y-24,46,48,exam.selected===id,locked,true)+
-        dot(x,y+8)+label(x,y-4,'X'+pin,'text-anchor="middle"');
-    }).join('');
-    return label(20,y-29,'T'+(i+1))+(on?wire('M115 '+(y+27)+' H187','correct jumper'):'')+pins;
-  }).join('');
-  const buses=rowsFor(q).map((name,i)=>{
-    const [x,y]=practiceBus(q,i);
-    return wire('M20 '+y+' H278',i===0?'ground':'')+
-      svgTarget('row',String(i),(i+1)+' '+name,x,y-24,108,48,exam.row===i,locked,true)+
-      label(x+54,y+4,(i+1)+' '+name,'text-anchor="middle"');
-  }).join('');
-  return '<figure><svg class="practice" id="practice" viewBox="0 0 304 '+(104+countFor(q)*69+(a.lv.length-1)*57)+
-    '" role="group" aria-label="練習接線">'+practiceWires(q,a,locked)+banks+buses+'</svg>'+
-    '<figcaption class="legend">'+(locked?'本張已交卷。':'先點起點，再點另一端。點線可拆除。')+'</figcaption></figure>';
-}
 function renderResult(q) {
   if (!exam.result) return '<div id="result" aria-live="polite"></div>';
   const pass=exam.result.every(x=>x.ok);
@@ -488,19 +633,18 @@ function renderExam() {
     (exam.mode==='sequence'?button(exam.number===6?'從第一題再練':'下一題','next'):'')+'</div>'+
     (blitz?'<p>已交卷 '+blitz.outcomes.length+'/'+blitz.queue.length+' · 用時 <strong id="blitz-clock">'+elapsed()+
       '</strong></p>':'')+'</div>';
-  const primary=Object.entries(primaryConfigs).map(([id,p])=>[id,p.label]);
-  const controls='<div class="panel"><h2>接線操作</h2>'+optionButtons('primary','一次側',primary,a.primary,locked)+
-    (a.primary==='vv'?optionButtons('b-tie','B 相共接',[['shared','共接 T1 第二套管與 T2 第一套管'],
-      ['open','僅接 T1 第二套管']],a.bTie,locked):'')+
-    '<fieldset'+(locked?' disabled':'')+'><legend>短接片</legend><div class="buttons">'+
-    a.shorts.map((on,i)=>button('T'+(i+1)+' X3–X2','short',i,on)).join('')+button('全部短接','short-all')+'</div></fieldset>'+
-    Object.entries(groundLabels).map(([key,name])=>optionButtons(key,name,
-      key==='tank'?[...groundOptions,['via-lv','經低壓被接地線']]:groundOptions,a[key],locked)).join('')+
+  const s=sceneFor(q), hasEditable=editableEdges(s,a).length>0;
+  const controls='<div class="panel"><h2>接線操作</h2><fieldset'+(locked?' disabled':'')+
+    '><legend>接線範圍</legend><div class="buttons">'+
+    button('高壓預配／專刷二次側','prefill','',a.prefill)+
+    button('全部短接','short-all')+button('復原新增','undo','',null,hasEditable?'':'disabled')+
+    button('清除自接線','clear','',null,hasEditable?'':'disabled')+'</div></fieldset>'+
     optionButtons('groove','紮線',Object.entries(grooveLabels),a.groove,locked)+
-    '<div class="buttons">'+button('查看目前接線圖','diagram')+button('交卷批改','submit','',null,
-      'class="action"'+(locked||exam.seen.has(signature(a))?' disabled':''))+'</div></div>';
+    '<div class="buttons">'+button('交卷批改','submit','',null,
+      'class="action"'+(locked||exam.seen.has(signature(a))?' disabled':''))+'</div>'+
+    '<h3>接線清單</h3>'+wireList(s,a,locked)+'</div>';
   const attempt='<div id="attempt" class="panel" tabindex="-1"><h2 id="exam-title">'+
-    (blitz?'計時練習':exam.revealed?title(q):'盲抽練習')+'</h2>'+prompt(q)+practiceSvg(q,a,locked)+'</div>';
+    (blitz?'計時練習':exam.revealed?title(q):'盲抽練習')+'</h2>'+prompt(q)+diagram(q,a,null,false,!locked)+'</div>';
   $('#exam').innerHTML=tools+blitzSummary()+'<div class="split">'+attempt+controls+'</div>'+
     '<div class="split" style="margin-top:12px">'+renderResult(q)+
     (exam.result?'<div class="panel" id="graded-layout"><h2>結線檢查圖</h2>'+diagram(q,a,exam.result)+'</div>':'')+'</div>';
@@ -537,33 +681,33 @@ function render() {
     action?[...document.querySelectorAll('[data-action]')].find(b=>b.dataset.action===action&&b.dataset.value===value&&b.getClientRects().length):null;
   if (restored?.getClientRects().length) restored.focus({preventScroll:true});
 }
-function pickRow(value) {
-  const row=Number(value), {selected,attempt}=exam;
-  if (selected) {
-    edit({lv:attempt.lv.map((pin,i)=>i===row?(pin===selected?'':selected):pin)});
-    exam={...exam,selected:null};
-  } else {
-    exam={...exam,row:exam.row===row?null:row};
-  }
+function addEdges(keys) {
+  const s=scenes[exam.number-1], a=exam.attempt;
+  const existing=new Set([...shownEdges(s,a),...s.locked.map(([key])=>key)]);
+  const adds=keys.filter(key=>!existing.has(key));
+  if (adds.length) edit({edges:[...a.edges,...adds]});
 }
 function removeWire(id) {
-  const a=exam.attempt;
-  edit(id.startsWith('lv')?{lv:a.lv.map((pin,i)=>i===Number(id.slice(2))?'':pin)}:
-    {links:a.links.filter(link=>link!==id)});
-  exam={...exam,selected:null,row:null};
+  const s=scenes[exam.number-1], a=exam.attempt;
+  if (a.prefill&&s.high.includes(id)) return;
+  if (a.edges.includes(id)) edit({edges:a.edges.filter(key=>key!==id)});
 }
 function pickTerminal(id) {
-  const {row,selected,attempt:a}=exam;
-  if (row!==null) {
-    edit({lv:a.lv.map((x,i)=>i===row?(x===id?'':id):x)});
-    exam={...exam,row:null};
-  } else if (!selected || selected===id) {
-    exam={...exam,selected:selected===id?null:id};
-  } else {
-    const key=keyLink(selected,id);
-    edit({links:a.links.includes(key)?a.links.filter(x=>x!==key):[...a.links,key]});
-    exam={...exam,selected:null};
-  }
+  const from=exam.selected;
+  exam={...exam,selected:from?null:id};
+  if (from&&from!==id) addEdges([keyLink(from,id)]);
+}
+const editableEdges=(s,a)=>a.edges.filter(key=>!(a.prefill&&s.high.includes(key)));
+function clearWires() {
+  const a=exam.attempt,s=scenes[exam.number-1];
+  const editable=new Set(editableEdges(s,a));
+  edit({edges:a.edges.filter(key=>!editable.has(key))});
+  exam={...exam,selected:null};
+}
+function wireList(s,a,locked) {
+  return '<ol class="wire-list">'+shownEdges(s,a).map(key=>'<li>'+esc(connection(s,key))+
+    (a.prefill&&s.high.includes(key)?' · 預配':button('刪除','remove-wire',key,null,
+      (locked?'disabled ':'')+'aria-label="刪除 '+esc(connection(s,key))+'"'))+'</li>').join('')+'</ol>';
 }
 const preference=matchMedia('(prefers-color-scheme: dark)');
 function themeLabel() {
@@ -583,15 +727,16 @@ const actions={
   weak:()=>{tab='exam';fireWeak();},
   sequential:()=>start(1,'sequence'),
   next:()=>start(exam.number%6+1,'sequence'),
-  short:value=>edit({shorts:exam.attempt.shorts.map((on,i)=>i===Number(value)?!on:on)}),
-  'short-all':()=>edit({shorts:exam.attempt.shorts.map(()=>true)}),
+  layer:value=>{lessonLayer=Number(value);},
+  zoom:value=>{exam={...exam,zoom:value==='full'?false:value};},
+  prefill:()=>edit({prefill:!exam.attempt.prefill}),
+  'short-all':()=>addEdges(scenes[exam.number-1].shorts),
+  undo:()=>removeWire(editableEdges(scenes[exam.number-1],exam.attempt).at(-1)),
+  clear:clearWires,
   blitz:()=>startBlitz(questions.map((_,i)=>i+1)),
   'blitz-next':nextBlitz,
   retry:()=>startBlitz(blitz.outcomes.filter(item=>!item.pass).map(item=>item.number)),
-  primary:value=>edit({primary:value,bTie:value===exam.attempt.primary?exam.attempt.bTie:''}),
-  'b-tie':value=>edit({bTie:value}),
-  ...Object.fromEntries(['tank','system','la','groove'].map(key=>[key,value=>edit({[key]:value})])),
-  row:pickRow,
+  groove:value=>edit({groove:value}),
   'remove-wire':removeWire,
   terminal:pickTerminal,
   submit,
@@ -610,12 +755,15 @@ const actions={
 };
 function activate(control) {
   const action=control.dataset.action;
-  if (action==='diagram') {
-    $('#attempt').focus();
-    return;
-  }
+  const previous=$('#practice-scroll');
+  const x=previous?.scrollLeft??0, y=previous?.scrollTop??0;
   actions[action](control.dataset.value);
   render();
+  const scroller=$('#practice-scroll');
+  if (scroller) {
+    const region={high:0,coils:535,low:1030};
+    scroller.scrollTo(action==='zoom'?0:x,action==='zoom'?(region[exam.zoom]??0):y);
+  }
   if (action==='submit') ($('#blitz-summary')??$('#result')).focus();
   if (['blitz','blitz-next','retry'].includes(action)) $('#attempt').focus();
 }
@@ -648,7 +796,7 @@ function closestWire(x,y) {
 }
 document.addEventListener('click',event=>{
   const target=event.target.closest('[data-action]');
-  const control=target?.dataset.action==='remove-wire' && event.detail>0 ?
+  const control=target?.classList.contains('hit-wire') && event.detail>0 ?
     closestWire(event.clientX,event.clientY) : target;
   if (control) activate(control);
 });

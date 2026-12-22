@@ -6,7 +6,11 @@ Practice the six Station 3 transformer wiring problems with V3 diagrams, an inte
 
 Double-click `index.html` to open it in your browser. No server, build, or internet connection is required. Progress and theme are stored in that browser. Keep the file at the same location to reuse local progress. If local storage is unavailable, exercises still work for the current page session.
 
-Tap or click two terminals to add a jumper, or select a terminal and an LV bus in either order. Select the wire to remove it. The same diagram controls accept Enter or Space. After ordinary practice, compare the attempt with the V3 diagram and revise the wiring.
+Learn, Practice, and answer comparison use the same vector pole. Learn can show all wiring or isolate high voltage, secondary interconnects, LV leads, and grounding. The dashed primary delta routes on questions 3 and 6 are preset. Crossover humps mark wires that do not join.
+
+Select two terminals to add a wire. Both endpoints accept Enter or Space. On a narrow screen, use the region buttons to enlarge the pole, then scroll within the diagram. A selected terminal stays active while you scroll or change the zoom. Remove a wire by selecting its line or its delete button in the wire list. Undo removes the most recently added editable wire, and Clear removes editable wires.
+
+Practice starts with full wiring. The high-voltage prefill switch supplies the phase and COS wiring. You still need to connect the arrester ground to the left rod and run separate tank and LV ground branches to the right rod. Switching scopes keeps your own wiring. After ordinary practice, compare the attempt with the V3 answer and revise the wiring.
 
 The timed drill shuffles all six problems and accepts one submission per problem. The summary reveals the question numbers and offers a new timed round for missed problems.
 
@@ -24,7 +28,7 @@ Run the domain fixtures with Node.js.
 node --test tests/grading.test.mjs
 ```
 
-The browser check uses Chromium and iPhone-emulated WebKit in isolated offline contexts. Install Playwright and its engines into a temporary directory outside the checkout, then run the test from the checkout.
+The browser check uses Chromium and iPhone-emulated WebKit in fresh isolated contexts with external requests blocked and offline mode during practice. Install Playwright and its engines into a temporary directory outside the checkout, then run the test from the checkout.
 
 ```sh
 trainer_tmp=$(mktemp -d)

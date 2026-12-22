@@ -110,3 +110,65 @@ test('Q6 rejects the full X4 triangle before mapping neutral', () => {
   assert.equal(findings.find(x=>x.key==='links').ok,false)
   assert.equal(findings.find(x=>x.key==='lv').ok,false)
 })
+
+const graph = runInNewContext(html.match(/<script id="domain">([\s\S]*?)<\/script>/)[1] + '\n({gradeGraph,scenes})')
+const equipment = ['ABC','ABC','ABC','AC','AC','ABC']
+for (const [i, [,links,lv,groove]] of rows.entries()) {
+  const phases = [...equipment[i]]
+  const tanks = phases.length === 3 && [2,5].includes(i) ? 3 : 2
+  const high = phases.flatMap(p=>['H'+p+'-C'+p+'U','C'+p+'U-L'+p+'U'])
+  const feeds = tanks===3 ? [] : phases.length===2 ?
+    ['CA D-P11','CC D-P21'] : ['CA D-P11','CB D-P12','CB D-P21','CC D-P22']
+  const prefill = [...high,...feeds.map(s=>s.replace(' ',''))]
+  const low = [...links,...lv.map((p,j)=>p+'-R'+j),'12-13','22-23',...(tanks===3?['32-33']:[]),
+    'G1-G2','G1-right','R0-right',...(tanks===3?['G2-G3']:[]),
+    ...phases.slice(1).map((p,j)=>'L'+phases[j]+'D-L'+p+'D'),'LA D-left'.replace(' ','')]
+  for (const scoped of [false,true]) {
+    const state = {edges:scoped?low:[...prefill,...low],groove,prefill:scoped}
+    test('Q'+(i+1)+' literal graph '+(scoped?'prefill':'full'),()=>{
+      assert.deepEqual(Array.from(graph.gradeGraph(i+1,state).filter(x=>!x.ok)),[])
+    })
+    for (const extra of ['G1-R0','R0-left','14-R1','G1-right','bogus-R0']) {
+      test('Q'+(i+1)+' rejects graph '+extra+' (scope '+scoped+')',()=>{
+        assert.ok(graph.gradeGraph(i+1,{...state,edges:[...state.edges,extra]}).some(x=>!x.ok && x.hint))
+      })
+    }
+  }
+}
+
+const solution = i => [...graph.scenes[i].solution]
+const verifyGraph = (i, edges) => graph.gradeGraph(i+1,{edges,groove:rows[i][3]})
+for (const [i, from, to] of [
+  [0,'14-R0','21-R0'],[4,'14-R0','21-R0'],[2,'14-R0','21-R0'],
+  [5,'24-34','14-34'],[1,'12-R0','13-R0'],[3,'12-R0','13-R0'],
+]) {
+  test('Q'+(i+1)+' accepts physical equivalent '+to,()=>{
+    assert.ok(verifyGraph(i,solution(i).map(key=>key===from?to:key)).every(x=>x.ok))
+  })
+}
+for (const [i, remove, extra, message] of [
+  [0,'H'+'A-CAU','CAU-HB','A 相 COS 上端'],
+  [0,'CBD-P21','','B 相 COS 下端'],
+  [1,'14-R1','24-R1','190V'],[3,'14-R1','24-R1','190V'],
+  [0,'12-13','','X3 與 X2'],
+  [0,'G1-right','G1-R0','T1 外殼'],
+  [0,'LAD-left','LAD-right','A 相 LA 下端'],
+  [2,'','P11-P32','重複接線'],
+  [5,'','14-34','T1 X4'],[4,'','HBU-R1','端點無效'],
+]) {
+  test('Q'+(i+1)+' rejects '+(extra||'missing '+remove),()=>{
+    const key = remove.split('-').sort().join('-')
+    const edges = solution(i).filter(e=>e!==key).concat(extra?[extra]:[])
+    assert.ok(verifyGraph(i,edges).some(x=>!x.ok&&x.hint.includes(message)))
+  })
+}
+test('Q3 and Q6 share only the six physical preset paths with two isolated humps',()=>{
+  assert.equal(graph.scenes[2].locked,graph.scenes[5].locked)
+  assert.equal(graph.scenes[2].locked.length,6)
+  assert.equal(graph.scenes[2].locked.flatMap(route=>route[2]).length,2)
+})
+test('Q5 matches Q4 equipment coordinates and omits the B loop and devices',()=>{
+  const pick = s => JSON.stringify(Object.values(s.nodes).filter(n=>n.kind!=='bus'))
+  assert.equal(pick(graph.scenes[3]),pick(graph.scenes[4]))
+  for (const id of ['HB','CBU','CBD','LBU','LBD','R3']) assert.equal(graph.scenes[4].nodes[id],undefined)
+})
