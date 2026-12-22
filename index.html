@@ -38,6 +38,13 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .table{border-collapse:collapse;width:100%;font-size:.93rem}.table td,.table th{text-align:left;border-bottom:1px solid var(--edge);padding:7px 4px}
 .result-list{padding:0;list-style:none}.result-list li{margin:8px 0;border-top:1px solid var(--edge);padding-top:6px}
 .meters{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}.meter{padding:12px;border:1px solid var(--edge);border-radius:10px}progress{width:100%;accent-color:var(--accent)}
+.practice{width:min(100%,390px);margin-inline:auto}
+.practice .node-hit{fill:var(--panel);fill-opacity:.18;stroke:var(--edge);stroke-width:1;cursor:pointer}
+.practice .node-hit[aria-pressed="true"],.practice .node-hit:focus-visible{fill:var(--bg);stroke:var(--accent);stroke-width:3;outline:none}
+.practice .hit-wire{fill:none;stroke:transparent;stroke-width:26;pointer-events:stroke;cursor:pointer}
+.practice .hit-wire:focus-visible{stroke:var(--accent);stroke-width:7;outline:none}
+.practice .wire,.practice text,.practice circle{pointer-events:none}
+#blitz-clock{font-variant-numeric:tabular-nums}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -87,7 +94,7 @@ const rowsFor = q => q.lv.length === 3 ? ['被接地','力','力'] :
   ['被接地（中性線）','燈力','燈力',q.type === 'Δ–Y' ? '燈力' : '力'];
 const countFor = q => primaryConfigs[q.primary].phases.length;
 const grounds = freeze({la:'left', tank:'right', system:'right'});
-const canonical = q => ({primary:q.primary, links:q.links, lv:q.lv, groove:q.groove,
+const canonical = q => ({primary:q.primary,bTie:q.primary==='vv'?'shared':'', links:q.links, lv:q.lv, groove:q.groove,
   shorts:Array(countFor(q)).fill(true), ...grounds});
 const equivalentNote = q => {
   if (q.type === 'Δ–Δ') return '三條線各取不同的 Δ 角。每角可用已相連的任一端子，角的分配可互換。';
@@ -119,6 +126,7 @@ function grade(number,a) {
   const item = (key,label,ok,hint) => ({key,label,ok,hint});
   return [
     item('primary','一次側',a.primary === q.primary,'（二）一次側套管與相別須符合題示。'+primaryConfigs[q.primary].label),
+    ...(q.primary==='vv'?[item('bTie','B 相共接',a.bTie==='shared','（二）B 相須共接 T1 第二套管與 T2 第一套管。')]:[]),
     ...canonical(q).shorts.map((_,i) => item('short'+i,'T'+(i+1)+' 短接片',a.shorts[i] === true,'X3 與 X2 須短接。')),
     item('links','低壓側跨變壓器結線',linksOK,(linksOK ? '跨接符合二次側拓撲。' : '（二）跨接須符合二次側拓撲，且不可有多餘或重複的線。')+linkRule),
     item('lv','低壓線由上往下',linksOK && acceptedRows(q,a),
@@ -162,7 +170,7 @@ const lvX = i => 188+i*78;
 const primaryPhaseX = [122,310,498];
 const groundX = {left:23,right:597,'via-lv':520};
 
-function drawPrimary(a,status) {
+function drawPrimary(a,status,showMissing=false) {
   const phases = primaryConfigs[a.primary]?.phases ?? [];
   const used = [...new Set(phases.flat())].sort();
   const rails = primaryPhaseX.map((x,i)=> label(18,23+i*22,['A','B','C'][i]) +
@@ -175,9 +183,12 @@ function drawPrimary(a,status) {
   });
   const leads = phases.flatMap((pair,i)=>pair.map((phase,j)=>{
     const x=primaryPhaseX[phase], to=75+i*176+j*66;
-    return wire('M'+x+' 113 V'+(135+phase*10)+' H'+to+' V173',status)+bushing(to,status);
+    const missing=a.primary==='vv' && i===1 && j===0 && a.bTie!=='shared';
+    const lead=missing&&!showMissing?'':wire('M'+x+' 113 V'+(135+phase*10)+' H'+to+' V173',missing?'missing':status);
+    return lead+bushing(to,missing?'':status);
   }));
-  const forks=used.filter(phase=>phases.filter(pair=>pair.includes(phase)).length>1)
+  const forks=used.filter(phase=>phases.filter(pair=>pair.includes(phase)).length>1 &&
+    !(a.primary==='vv' && phase===1 && a.bTie!=='shared'))
     .map(phase=>dot(primaryPhaseX[phase],135+phase*10));
   return rails.concat(devices,leads,forks).join('');
 }
@@ -256,8 +267,8 @@ function diagram(q,a,results=null,answer=false) {
     q.lv.length===4 ? '燈力對中性線 110V · 線間 220V · 力線對中性線 190V 高腳！' : '線間 220V';
   return '<figure><svg viewBox="0 0 620 498" role="img" aria-label="'+
     (answer?'標準結線圖':'目前接線圖')+'">'+
-    drawPrimary(a,answer?'correct':results?(a.primary===q.primary?'correct':'wrong'):'selected')+
-    (results && a.primary!==q.primary ? drawPrimary({...a,primary:q.primary},'missing') : '')+
+    drawPrimary(a,answer?'correct':results?(a.primary===q.primary?'correct':'wrong'):'selected',Boolean(results))+
+    (results && a.primary!==q.primary ? drawPrimary(canonical(q),'missing') : '')+
     drawTransformers(q,a,status)+drawLinks(q,a,answer?[]:results)+drawRows(q,a,answer?grade(questions.indexOf(q)+1,a):results)+
     (answer ? drawGrounds(q,a,grade(questions.indexOf(q)+1,a)) : drawGrounds(q,a,results))+
     (a.groove ? label(578,291,grooveLabels[a.groove],'text-anchor="end"') : '')+
@@ -278,7 +289,7 @@ function writeStorage(key,value) {
 }
 const emptyStat = () => ({attempts:0,passes:0,streak:0,time:0,lastPracticed:null,errors:{}});
 const validNumber = n => Number.isSafeInteger(n) && n>=0;
-const errorLabels = {primary:'一次側',short0:'T1 短接片',short1:'T2 短接片',short2:'T3 短接片',
+const errorLabels = {primary:'一次側',bTie:'B 相共接',short0:'T1 短接片',short1:'T2 短接片',short2:'T3 短接片',
   links:'跨接',lv:'低壓列序',groove:'紮線',...groundLabels};
 function loadStats() {
   try {
@@ -295,18 +306,43 @@ function loadStats() {
   } catch { return questions.map(emptyStat); }
 }
 let stats=loadStats();
-let tab='exam', lesson=1, exam;
+let tab='exam', lesson=1, exam, blitz=null;
 function randomQuestion(exclude=0) {
   const pool=questions.map((_,i)=>i+1).filter(i=>i!==exclude);
   return pool[Math.floor(Math.random()*pool.length)];
 }
 function start(number,mode) {
   const q=questions[number-1];
+  if (mode!=='blitz') blitz=null;
   exam={number,mode,revealed:mode==='specific'||mode==='sequence',selected:null,row:null,
     result:null,compare:false,seen:new Set(),started:performance.now(),
-    attempt:{primary:'',links:[],shorts:Array(countFor(q)).fill(false),
+    attempt:{primary:'',bTie:'',links:[],shorts:Array(countFor(q)).fill(false),
       lv:q.lv.map(()=>''),tank:'',system:'',la:'',groove:''}};
 }
+function startBlitz(numbers) {
+  const queue=[...numbers];
+  for (let i=queue.length-1;i>0;i--) {
+    const j=Math.floor(Math.random()*(i+1));
+    [queue[i],queue[j]]=[queue[j],queue[i]];
+  }
+  blitz={queue,cursor:0,outcomes:[],started:performance.now(),finished:null};
+  start(queue[0],'blitz');
+}
+function nextBlitz() {
+  if (!exam.result || blitz.finished!==null) return;
+  blitz={...blitz,cursor:blitz.cursor+1};
+  start(blitz.queue[blitz.cursor],'blitz');
+}
+function elapsed() {
+  const seconds=Math.floor(((blitz.finished??performance.now())-blitz.started)/1000);
+  const pad=n=>String(n).padStart(2,'0');
+  return pad(Math.floor(seconds/60))+':'+pad(seconds%60);
+}
+setInterval(()=>{
+  const clock=$('#blitz-clock');
+  if (clock && blitz?.finished===null) clock.textContent=elapsed();
+},100);
+
 function fireWeak() {
   const score=s=>s.attempts ? s.passes/s.attempts : 0;
   const pool=stats.map((s,i)=>[s,i+1]).sort(([a],[b])=>score(a)-score(b)||a.attempts-b.attempts);
@@ -354,7 +390,7 @@ function edit(patch) {
 }
 function submit() {
   const signatureNow=signature(exam.attempt);
-  if (exam.seen.has(signatureNow)) return;
+  if ((blitz && exam.result) || exam.seen.has(signatureNow)) return;
   const result=grade(exam.number,exam.attempt);
   const pass=result.every(item=>item.ok);
   const index=exam.number-1, old=stats[index];
@@ -364,48 +400,110 @@ function submit() {
     time:old.time+Math.round((performance.now()-exam.started)/1000),lastPracticed:Date.now(),errors};
   stats=stats.map((s,i)=>i===index?updated:s);
   writeStorage(storageKey,JSON.stringify(stats));
-  exam={...exam,result,revealed:true,seen:new Set([...exam.seen,signatureNow]),started:performance.now(),selected:null,row:null};
+  if (blitz) {
+    const outcomes=[...blitz.outcomes,{number:exam.number,pass}];
+    blitz={...blitz,outcomes,finished:outcomes.length===blitz.queue.length?performance.now():null};
+  }
+  exam={...exam,result,revealed:!blitz,seen:new Set([...exam.seen,signatureNow]),started:performance.now(),selected:null,row:null};
 }
-function terminalControls(q,a) {
-  const shorts=a.shorts.map((on,i)=>button('T'+(i+1)+' X3–X2','short',i,on)).join('');
-  const rows=rowsFor(q).map((role,i)=>button((i+1)+' '+role+' · '+terminal(a.lv[i]),'row',i,exam.row===i)).join('');
-  const groups=a.shorts.map((_,i)=>'<div class="terminal-group"><strong>T'+(i+1)+'</strong><div class="terminals">'+
-    terminals.map(x=>{
-      const id=String(i+1)+x;
-      return button('X'+x,'terminal',id,exam.selected===id,'aria-label="'+terminal(id)+'"');
-    }).join('')+'</div></div>').join('');
-  return '<fieldset><legend>短接片</legend><div class="buttons">'+shorts+button('全部短接','short-all')+'</div></fieldset>'+
-    '<fieldset><legend>端子與低壓列</legend><p class="muted">跨接：連按兩個端子。低壓：先選列，再選端子。重選同一條即可拆除。</p>'+
-    '<div class="buttons">'+rows+'</div>'+groups+'</fieldset>';
+function optionButtons(key,label,options,current,locked) {
+  return '<fieldset'+(locked?' disabled':'')+'><legend>'+label+'</legend><div class="buttons">'+
+    options.map(([value,text])=>button(text,key,value,value===current)).join('')+'</div></fieldset>';
+}
+const practicePin = id => [43+terminals.indexOf(id[1])*72,63+(Number(id[0])-1)*69];
+const practiceBus = (q,i) => [187,73+countFor(q)*69+i*57];
+function svgTarget(action,value,name,x,y,width,height,pressed,locked,node) {
+  return '<rect '+(node?'data-node="'+value+'"':'')+' class="node-hit" x="'+x+'" y="'+y+'" rx="8" width="'+width+
+    '" height="'+height+'"'+(locked?'':' role="button" tabindex="0" data-action="'+action+'" data-value="'+value+
+    '" aria-label="'+esc(name)+'" aria-pressed="'+pressed+'"')+'/>';
+}
+function practiceWires(q,a,locked) {
+  const removable=(id,name,d)=>{
+    const result=exam.result;
+    const status=result?(result.find(item=>item.key===(id.startsWith('lv')?'lv':'links')).ok?'correct':'wrong'):'selected';
+    return wire(d,status,id)+(locked?'':'<path class="hit-wire" data-action="remove-wire" data-value="'+id+
+      '" role="button" tabindex="0" aria-label="'+esc('拆除 '+name)+'" d="'+d+'"/>');
+  };
+  const links=a.links.map(link=>{
+    const [first,second]=link.split('-');
+    const [x,y]=practicePin(first), [toX,toY]=practicePin(second);
+    const d=y===toY?'M'+x+' '+y+' Q'+((x+toX)/2)+' '+(y+70)+' '+toX+' '+toY:
+      'M'+x+' '+y+' L'+toX+' '+toY;
+    return removable(link,terminal(first)+' 至 '+terminal(second),d);
+  });
+  const low=a.lv.map((pin,i)=>{
+    if (!pin) return '';
+    const [x,y]=practicePin(pin), [toX,toY]=practiceBus(q,i);
+    return removable('lv'+i,terminal(pin)+' 至低壓第 '+(i+1)+' 列',
+      'M'+x+' '+y+' C'+x+' '+(toY-25)+' 115 '+toY+' '+toX+' '+toY);
+  });
+  return links.concat(low).join('');
+}
+function practiceSvg(q,a,locked) {
+  const banks=a.shorts.map((on,i)=>{
+    const y=55+i*69;
+    const pins=terminals.map((pin,j)=>{
+      const id=String(i+1)+pin, x=43+j*72;
+      return svgTarget('terminal',id,terminal(id),x-23,y-24,46,48,exam.selected===id,locked,true)+
+        dot(x,y+8)+label(x,y-4,'X'+pin,'text-anchor="middle"');
+    }).join('');
+    return label(20,y-29,'T'+(i+1))+(on?wire('M115 '+(y+27)+' H187','correct jumper'):'')+pins;
+  }).join('');
+  const buses=rowsFor(q).map((name,i)=>{
+    const [x,y]=practiceBus(q,i);
+    return wire('M20 '+y+' H278',i===0?'ground':'')+
+      svgTarget('row',String(i),(i+1)+' '+name,x,y-24,108,48,exam.row===i,locked,true)+
+      label(x+54,y+4,(i+1)+' '+name,'text-anchor="middle"');
+  }).join('');
+  return '<figure><svg class="practice" id="practice" viewBox="0 0 304 '+(104+countFor(q)*69+(a.lv.length-1)*57)+
+    '" role="group" aria-label="練習接線">'+practiceWires(q,a,locked)+banks+buses+'</svg>'+
+    '<figcaption class="legend">'+(locked?'本張已交卷。':'先點起點，再點另一端。點線可拆除。')+'</figcaption></figure>';
 }
 function renderResult(q) {
   if (!exam.result) return '<div id="result" aria-live="polite"></div>';
   const pass=exam.result.every(x=>x.ok);
-  return '<div id="result" class="panel" tabindex="-1" aria-live="polite"><h2>'+title(q)+' · '+(pass?'全數通過':'未通過')+'</h2>'+
+  return '<div id="result" class="panel" tabindex="-1" aria-live="polite"><h2>'+(blitz?'交卷結果':title(q))+' · '+(pass?'全數通過':'未通過')+'</h2>'+
     '<ol class="result-list">'+exam.result.map(({label,ok,hint})=>'<li><strong class="'+(ok?'good':'bad')+'">'+
     (ok?'通過':'未通過')+' · '+label+'</strong><br>'+esc(hint)+'</li>').join('')+'</ol>'+
-    button(exam.compare?'收起標準答案':'並列標準答案','compare','',exam.compare)+'</div>'+
+    (blitz ? (blitz.finished===null?button('下一張','blitz-next','',null,'class="action"'):'') :
+      button(exam.compare?'收起標準答案':'並列標準答案','compare','',exam.compare))+'</div>'+
     (exam.compare?'<div id="answer" class="panel"><h2>V3 標準答案</h2>'+diagram(q,canonical(q),null,true)+
       '<p>'+equivalentNote(q)+'</p></div>':'');
+}
+function blitzSummary() {
+  if (blitz?.finished==null) return '';
+  const score=blitz.outcomes.filter(item=>item.pass).length;
+  return '<section class="panel" id="blitz-summary" tabindex="-1"><h2>連刷結果 · '+score+'/'+blitz.queue.length+'</h2><ol>'+
+    blitz.outcomes.map(({number,pass})=>'<li>'+title(questions[number-1])+' · '+(pass?'通過':'未通過')+'</li>').join('')+
+    '</ol>'+(score<blitz.queue.length?button('重刷錯題','retry','',null,'class="action"'):'')+'</section>';
 }
 function renderExam() {
   const q=questions[exam.number-1], a=exam.attempt;
   const choice=exam.mode==='specific'?String(exam.number):'';
-  $('#exam').innerHTML='<div class="panel">'+
-    '<div class="fields">'+select('pick','指定題目',[['','選擇試題'],...questions.map((item,i)=>[String(i+1),title(item)])],choice)+'</div>'+
-    '<div class="buttons">'+button('隨機盲抽','random')+button('弱題優先抽考','weak')+
-    button('依序練習','sequential')+(exam.mode==='sequence'?button(exam.number===6?'從第一題再練':'下一題','next'):'')+
-    '</div></div><div class="split"><div id="attempt" class="panel" tabindex="-1"><h2 id="exam-title">'+
-    (exam.revealed?title(q):'盲抽練習')+'</h2>'+prompt(q)+diagram(q,a,exam.result)+'</div>'+
-    '<div class="panel"><h2>接線操作</h2>'+select('primary','一次側',[['','選擇配置'],...Object.entries(primaryConfigs)
-      .map(([id,p])=>[id,p.label])],a.primary)+'<p class="muted">A、B、C 為相線。選 V 接時，B 相共接 T1 第二套管與 T2 第一套管。</p>'+terminalControls(q,a)+
-    '<fieldset><legend>接地與紮線</legend><div class="fields">'+Object.entries(groundLabels).map(([key,name])=>
-      select(key,name,key==='tank'?[...groundOptions,['via-lv','經低壓被接地線']]:groundOptions,a[key])).join('')+
-    select('groove','紮線',[['','未選'],...Object.entries(grooveLabels)],a.groove)+'</div></fieldset>'+
-    '<div class="buttons">'+button('查看目前接線圖','diagram')+
-    button('交卷批改','submit','',null,'class="action"'+(exam.seen.has(signature(a))?' disabled':''))+'</div>'+
-    (exam.seen.has(signature(a))&&!exam.result?'<p class="muted">此接法已判分，請修改接線再送出。</p>':'')+
-    '</div></div><div class="split" style="margin-top:12px">'+renderResult(q)+'</div>';
+  const locked=Boolean(blitz && exam.result);
+  const chooser=blitz?'':'<div class="fields">'+select('pick','指定題目',[['','選擇試題'],
+    ...questions.map((item,i)=>[String(i+1),title(item)])],choice)+'</div>';
+  const tools='<div class="panel">'+chooser+'<div class="buttons">'+button('隨機盲抽','random')+
+    button('弱題優先抽考','weak')+button('依序練習','sequential')+button('6 題連刷（計時）','blitz')+
+    (exam.mode==='sequence'?button(exam.number===6?'從第一題再練':'下一題','next'):'')+'</div>'+
+    (blitz?'<p>已交卷 '+blitz.outcomes.length+'/'+blitz.queue.length+' · 用時 <strong id="blitz-clock">'+elapsed()+
+      '</strong></p>':'')+'</div>';
+  const primary=Object.entries(primaryConfigs).map(([id,p])=>[id,p.label]);
+  const controls='<div class="panel"><h2>接線操作</h2>'+optionButtons('primary','一次側',primary,a.primary,locked)+
+    (a.primary==='vv'?optionButtons('b-tie','B 相共接',[['shared','共接 T1 第二套管與 T2 第一套管'],
+      ['open','僅接 T1 第二套管']],a.bTie,locked):'')+
+    '<fieldset'+(locked?' disabled':'')+'><legend>短接片</legend><div class="buttons">'+
+    a.shorts.map((on,i)=>button('T'+(i+1)+' X3–X2','short',i,on)).join('')+button('全部短接','short-all')+'</div></fieldset>'+
+    Object.entries(groundLabels).map(([key,name])=>optionButtons(key,name,
+      key==='tank'?[...groundOptions,['via-lv','經低壓被接地線']]:groundOptions,a[key],locked)).join('')+
+    optionButtons('groove','紮線',Object.entries(grooveLabels),a.groove,locked)+
+    '<div class="buttons">'+button('查看目前接線圖','diagram')+button('交卷批改','submit','',null,
+      'class="action"'+(locked||exam.seen.has(signature(a))?' disabled':''))+'</div></div>';
+  const attempt='<div id="attempt" class="panel" tabindex="-1"><h2 id="exam-title">'+
+    (blitz?'計時練習':exam.revealed?title(q):'盲抽練習')+'</h2>'+prompt(q)+practiceSvg(q,a,locked)+'</div>';
+  $('#exam').innerHTML=tools+blitzSummary()+'<div class="split">'+attempt+controls+'</div>'+
+    '<div class="split" style="margin-top:12px">'+renderResult(q)+
+    (exam.result?'<div class="panel" id="graded-layout"><h2>結線檢查圖</h2>'+diagram(q,a,exam.result)+'</div>':'')+'</div>';
 }
 function renderMastery() {
   $('#mastery').innerHTML='<div class="panel"><h2>持續複習與熟練度</h2>'+
@@ -436,8 +534,23 @@ function render() {
   if (tab==='exam') renderExam();
   if (tab==='mastery') renderMastery();
   const restored=id?document.getElementById(id):
-    action?[...document.querySelectorAll('button[data-action]')].find(b=>b.dataset.action===action&&b.dataset.value===value&&b.getClientRects().length):null;
+    action?[...document.querySelectorAll('[data-action]')].find(b=>b.dataset.action===action&&b.dataset.value===value&&b.getClientRects().length):null;
   if (restored?.getClientRects().length) restored.focus({preventScroll:true});
+}
+function pickRow(value) {
+  const row=Number(value), {selected,attempt}=exam;
+  if (selected) {
+    edit({lv:attempt.lv.map((pin,i)=>i===row?(pin===selected?'':selected):pin)});
+    exam={...exam,selected:null};
+  } else {
+    exam={...exam,row:exam.row===row?null:row};
+  }
+}
+function removeWire(id) {
+  const a=exam.attempt;
+  edit(id.startsWith('lv')?{lv:a.lv.map((pin,i)=>i===Number(id.slice(2))?'':pin)}:
+    {links:a.links.filter(link=>link!==id)});
+  exam={...exam,selected:null,row:null};
 }
 function pickTerminal(id) {
   const {row,selected,attempt:a}=exam;
@@ -472,7 +585,14 @@ const actions={
   next:()=>start(exam.number%6+1,'sequence'),
   short:value=>edit({shorts:exam.attempt.shorts.map((on,i)=>i===Number(value)?!on:on)}),
   'short-all':()=>edit({shorts:exam.attempt.shorts.map(()=>true)}),
-  row:value=>{exam={...exam,row:exam.row===Number(value)?null:Number(value),selected:null};},
+  blitz:()=>startBlitz(questions.map((_,i)=>i+1)),
+  'blitz-next':nextBlitz,
+  retry:()=>startBlitz(blitz.outcomes.filter(item=>!item.pass).map(item=>item.number)),
+  primary:value=>edit({primary:value,bTie:value===exam.attempt.primary?exam.attempt.bTie:''}),
+  'b-tie':value=>edit({bTie:value}),
+  ...Object.fromEntries(['tank','system','la','groove'].map(key=>[key,value=>edit({[key]:value})])),
+  row:pickRow,
+  'remove-wire':removeWire,
   terminal:pickTerminal,
   submit,
   compare:()=>{exam={...exam,compare:!exam.compare};},
@@ -488,9 +608,7 @@ const actions={
     themeLabel();
   },
 };
-document.addEventListener('click',event=>{
-  const control=event.target.closest('button[data-action]');
-  if (!control) return;
+function activate(control) {
   const action=control.dataset.action;
   if (action==='diagram') {
     $('#attempt').focus();
@@ -498,13 +616,25 @@ document.addEventListener('click',event=>{
   }
   actions[action](control.dataset.value);
   render();
-  if (action==='submit') $('#result').focus();
+  if (action==='submit') ($('#blitz-summary')??$('#result')).focus();
+  if (['blitz','blitz-next','retry'].includes(action)) $('#attempt').focus();
+}
+document.addEventListener('click',event=>{
+  const control=event.target.closest('[data-action]');
+  if (control) activate(control);
+});
+document.addEventListener('keydown',event=>{
+  if (!(event.target instanceof SVGElement) || !event.target.hasAttribute('data-action') ||
+      !['Enter',' '].includes(event.key)) return;
+  event.preventDefault();
+  activate(event.target);
 });
 document.addEventListener('change',event=>{
   const {id,value}=event.target;
-  if (id==='pick' && value) start(Number(value),'specific');
-  if (['primary','tank','system','la','groove'].includes(id)) edit({[id]:value});
-  render();
+  if (id==='pick' && value) {
+    start(Number(value),'specific');
+    render();
+  }
 });
 start(randomQuestion(),'random');
 render();

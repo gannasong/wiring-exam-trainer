@@ -14,9 +14,15 @@ const rows = [
   ['delta', ['14-24','24-34'], ['14','31','21','11'], 'side'],
 ]
 for (const [i, [primary, links, lv, groove]] of rows.entries()) {
-  const a = {primary, links, lv, groove, shorts: primary === 'delta' ? [true,true,true] : [true,true], tank:'right', system:'right', la:'left'}
+  const a = {primary, bTie:primary==='vv'?'shared':'', links, lv, groove, shorts: primary === 'delta' ? [true,true,true] : [true,true], tank:'right', system:'right', la:'left'}
   const q = i + 1
   test(`Q${q} V3`, () => assert.ok(grade(q,a).every(x => x.ok)))
+  if ([1,2].includes(q)) {
+    for (const bTie of ['','open']) {
+      test(`Q${q} requires the shared B phase instead of ${bTie || 'no selection'}`, () =>
+        assert.equal(grade(q,{...a,bTie}).find(x=>x.key==='bTie').ok,false))
+    }
+  }
   const failures = {
     primary: {primary:''}, links: {links:[]}, lv: {lv:lv.map(()=>lv[0])},
     tank:{tank:'left'}, system:{system:'left'}, la:{la:'right'}, groove:{groove:groove === 'top' ? 'side' : 'top'},
