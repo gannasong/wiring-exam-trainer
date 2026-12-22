@@ -362,8 +362,14 @@ function presetPath(points,bridges) {
   });
   return d;
 }
-function poleRoute(u,v) {
-  if (u.kind==='rod'&&v.kind!=='rod') return poleRoute(v,u);
+function poleRoute(u,v,nodes) {
+  if (u.id==='R0'&&v.kind==='secondary') return poleRoute(v,u,nodes);
+  if (v.id==='R0'&&u.kind==='secondary') {
+    const belowRods=Math.max(nodes.left.y,nodes.right.y)+18;
+    return 'M'+u.x+' '+u.y+'V'+belowRods+
+      'C'+u.x+' '+v.y+' '+v.x+' '+belowRods+' '+v.x+' '+v.y;
+  }
+  if (u.kind==='rod'&&v.kind!=='rod') return poleRoute(v,u,nodes);
   if (v.kind==='rod'&&u.kind==='bus') {
     return 'M'+u.x+' '+u.y+'h-16v-13H'+(v.x+16)+'V'+(v.y+10)+'L'+v.x+' '+v.y;
   }
@@ -398,7 +404,7 @@ function poleWires(s,edges,attempt,layer,graded) {
     const [u,v]=key.split('-').map(id=>s.nodes[id]);
     const [group,color]=wireClass(u,v);
     if (layer&&layer!==group) return '';
-    const d=poleRoute(u,v), editable=attempt&&!(attempt.prefill&&s.high.includes(key));
+    const d=poleRoute(u,v,s.nodes), editable=attempt&&!(attempt.prefill&&s.high.includes(key));
     const bus=[u,v].find(n=>n.kind==='bus');
     const splice=bus?(group===4?{x:bus.x-12,y:bus.y}:bus):null;
     const jumper=s.shorts.includes(key)?' jumper':'';

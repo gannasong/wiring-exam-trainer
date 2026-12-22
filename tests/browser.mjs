@@ -52,6 +52,28 @@ for (const [engine, options, name] of [
       assert.deepEqual(await body(parent),prompts[i])
       assert.equal(await page.locator(parent+' .prompt p').textContent(),'（檢定時間：九十分鐘）')
     }
+    const checkRodClearance=async (selector,label)=>{
+      const violations=await page.locator(selector).evaluate(svg=>{
+        const rods=['left','right'].map(id=>[id,svg.querySelector('[data-node="'+id+'"] circle')])
+        return [...svg.querySelectorAll('path[data-wire],path[data-locked]')].flatMap(path=>{
+          const wire=path.dataset.wire??path.dataset.locked
+          const length=path.getTotalLength()
+          const steps=Math.ceil(length/0.25)
+          const halfStroke=parseFloat(getComputedStyle(path).strokeWidth)/2
+          return rods.flatMap(([id,dot])=>{
+            if (wire.split('-').includes(id)) return []
+            let gap=Infinity
+            for (let i=0;i<=steps;i++) {
+              const point=path.getPointAtLength(i*length/steps)
+              gap=Math.min(gap,Math.hypot(point.x-dot.cx.baseVal.value,point.y-dot.cy.baseVal.value))
+            }
+            gap-=dot.r.baseVal.value+halfStroke
+            return gap<8?[{wire,id,gap}]:[]
+          })
+        })
+      })
+      assert.deepEqual(violations,[], label+' rod clearance')
+    }
     const shots=process.env.TRAINER_SHOTS
     await page.goto(url)
     assert.equal(await page.locator('#exam-title').textContent(),'盲抽練習')
@@ -76,6 +98,7 @@ for (const [engine, options, name] of [
         assert.equal(await page.locator('#lesson .pole-base').innerHTML(),learnBase)
       }
       await act('layer',0,'#lesson')
+      await checkRodClearance('#lesson .pole','Q'+(i+1))
       if (shots) await page.locator('#lesson .pole').screenshot({path:join(shots,name+'-q'+(i+1)+'-learn.png')})
       await tab('exam')
       await page.locator('#pick').selectOption(String(i+1))
@@ -83,6 +106,10 @@ for (const [engine, options, name] of [
       await assertPrompt('#attempt',i)
       assert.equal(await page.locator('#exam-title').textContent(),'試題'+'一二三四五六'[i])
       await layout()
+      const alternative=['21','13','21','13','21','34'][i]
+      await nodeWire(alternative+'-R0')
+      assert.equal(await edge(alternative+'-R0').count(),1)
+      await checkRodClearance('#attempt .pole','Q'+(i+1)+' alternate R0')
     }
     await page.locator('#pick').selectOption('1')
     if (shots&&options.hasTouch) await page.locator('#attempt .pole').screenshot({path:join(shots,'iphone-practice.png')})
