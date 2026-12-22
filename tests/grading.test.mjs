@@ -168,7 +168,19 @@ test('Q3 and Q6 share only the six physical preset paths with two isolated humps
   assert.equal(graph.scenes[2].locked.flatMap(route=>route[2]).length,2)
 })
 test('Q5 matches Q4 equipment coordinates and omits the B loop and devices',()=>{
-  const pick = s => JSON.stringify(Object.values(s.nodes).filter(n=>n.kind!=='bus'))
-  assert.equal(pick(graph.scenes[3]),pick(graph.scenes[4]))
+  const equipmentNodes = s => JSON.stringify(Object.values(s.nodes).filter(n=>!['bus','rod'].includes(n.kind)))
+  assert.equal(equipmentNodes(graph.scenes[3]),equipmentNodes(graph.scenes[4]))
   for (const id of ['HB','CBU','CBD','LBU','LBD','R3']) assert.equal(graph.scenes[4].nodes[id],undefined)
+})
+
+test('The two pipe terminals follow the source top heights and V3 uses the rightmost tank branch',()=>{
+  const tops=[[426,519],[426,519],[340,541],[340,535],[340,535],[340,541]]
+  for (const [i,s] of graph.scenes.entries()) {
+    assert.equal(s.nodes.left.y,tops[i][0])
+    assert.equal(s.nodes.right.y,tops[i][1])
+    assert.ok(s.nodes.left.x<s.nodes.right.x)
+    assert.ok(s.solution.includes('G'+s.tanks.length+'-right'))
+    assert.ok(s.solution.includes('R0-right'))
+    assert.ok(verifyGraph(i,solution(i)).every(x=>x.ok))
+  }
 })

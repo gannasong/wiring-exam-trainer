@@ -55,6 +55,9 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .pole .unused{opacity:.4}.pole .pole-label{font-size:10px}.pole .pole-label.secondary{font-size:8px}
 .pole .degree{fill:var(--accent);font-size:8px}.pole .pole-wire{fill:none;stroke-width:1.9;pointer-events:none}
 .pole .red{stroke:var(--red)}.pole .blue{stroke:#3684c3}.pole .earth{stroke:var(--green)}
+.pole .jumper{stroke-dasharray:1.5 2.6;stroke-linecap:round}
+.pole .tank-name{font-size:13px;stroke-width:4}
+.pole .degree{stroke-width:3.5}
 .pole .preset,.pole .wrong{stroke-dasharray:5 3}
 .pole .bridge-under{fill:none;stroke:var(--panel);stroke-width:6}
 .pole .splice{fill:#ec970d;stroke:var(--panel);stroke-width:.65;pointer-events:none}
@@ -198,12 +201,14 @@ function poleScene(q) {
     tanks.push('G'+t);
   });
   rowsFor(q).forEach((name,i)=>add('R'+i,489-i*23,604+34*i,'bus','Nabc'[i]+' '+name));
-  add('left',238,744,'rod','左側獨立地棒');
-  add('right',355,772,'rod','右側共用地棒');
+  const leftTop=q.primary==='vv'?426:340;
+  const rightTop=q.primary==='vv'?519:q.primary==='open'?535:541;
+  add('left',q.primary==='delta'?238:265,leftTop,'rod','左側獨立地棒');
+  add('right',382,rightTop,'rod','右側共用地棒');
   return {nodes,apparatus,coils,high,shorts,tanks,arresters,
     locked:q.primary==='delta'?presetGeometry:[],
     solution:[...high,...shorts,...q.links,...q.lv.map((p,i)=>keyLink(p,'R'+i)),
-      ...tanks.slice(1).map((p,i)=>keyLink(tanks[i],p)),keyLink(tanks[0],'right'),
+      ...tanks.slice(1).map((p,i)=>keyLink(tanks[i],p)),keyLink(tanks.at(-1),'right'),
       ...arresters.slice(1).map((p,i)=>keyLink(arresters[i],p)),keyLink(arresters[0],'left'),'R0-right']};
 }
 const scenes=freeze(questions.map(poleScene));
@@ -319,18 +324,17 @@ function porcelain(x) {
   return rect(x-3,255,6,36)+[258,264,270,276,282,288].map(y=>ellipse(x,y,6.5,2.2)).join('')+
     line(x,250,x,254)+line(x,292,x,299);
 }
-function transformer({x,y,phases},i) {
+function transformer({x,y,phases}) {
   return phases.map((_,j)=>{
     const cx=x+(j?69:21);
     return path('M'+(cx-3.5)+' '+y+'L'+cx+' '+(y-7)+'L'+(cx+3.5)+' '+y+'M'+cx+' '+(y-7)+'v-2');
-  }).join('')+rect(x,y,90,4)+rect(x+4,y+4,82,67)+rect(x+10,y+71,14,6)+rect(x+66,y+71,14,6)+
-    label(x+45,y+39,'T'+(i+1),'text-anchor="middle"');
+  }).join('')+rect(x,y,90,4)+rect(x+4,y+4,82,67)+rect(x+10,y+71,14,6)+rect(x+66,y+71,14,6);
 }
 function poleBase(q,s) {
-  const rods=[['left',720],['right',757]].map(([id,top])=>{
+  const rods=[['left',746],['right',773]].map(([id,earth])=>{
     const {x,y}=s.nodes[id];
-    return rect(x-3,top,6,y-top+5)+line(x,y,x,y+9)+line(x-9,y+9,x+9,y+9)+
-      line(x-6,y+12,x+6,y+12)+line(x-3,y+15,x+3,y+15);
+    return '<g data-pipe="'+id+'">'+rect(x-3,y,6,earth-y)+line(x-8,earth,x+8,earth)+
+      line(x-5.3,earth+4,x+5.3,earth+4)+line(x-2.5,earth+8,x+2.5,earth+8)+'</g>';
   }).join('');
   const rails=Object.entries(phaseGeometry).map(([p,[y,x]])=>line(70,y,516,y)+label(51,y+4,p)+
     (s.apparatus.includes(p)?path('M'+(x-9)+' '+y+'v8h18v-8'):'')).join('');
@@ -359,10 +363,13 @@ function presetPath(points,bridges) {
   return d;
 }
 function poleRoute(u,v) {
-  if (u.kind==='rod') return poleRoute(v,u);
+  if (u.kind==='rod'&&v.kind!=='rod') return poleRoute(v,u);
+  if (v.kind==='rod'&&u.kind==='bus') {
+    return 'M'+u.x+' '+u.y+'h-16v-13H'+(v.x+16)+'V'+(v.y+10)+'L'+v.x+' '+v.y;
+  }
   if (v.kind==='rod') {
-    const lane=v.id==='left'?v.x-15:u.kind==='bus'?v.x+17:v.x-17;
-    const leadY=u.kind==='tank'?u.y+32:u.y;
+    const lane=v.x+(v.id==='left'?-15:15);
+    const leadY=u.kind==='tank'?u.y+16:u.y;
     return 'M'+u.x+' '+u.y+'V'+leadY+'H'+lane+'V'+(v.y-10)+'L'+v.x+' '+v.y;
   }
   const dx=v.x-u.x, dy=v.y-u.y;
@@ -394,8 +401,9 @@ function poleWires(s,edges,attempt,layer,graded) {
     const d=poleRoute(u,v), editable=attempt&&!(attempt.prefill&&s.high.includes(key));
     const bus=[u,v].find(n=>n.kind==='bus');
     const splice=bus?(group===4?{x:bus.x-12,y:bus.y}:bus):null;
+    const jumper=s.shorts.includes(key)?' jumper':'';
     const wrong=graded?.some(item=>!item.ok&&item.hint.includes(connection(s,key)));
-    return '<path class="pole-wire '+color+(wrong?' wrong':'')+'" data-wire="'+key+'" d="'+d+'"/>'+
+    return '<path class="pole-wire '+color+jumper+(wrong?' wrong':'')+'" data-wire="'+key+'" d="'+d+'"/>'+
       (splice?'<rect class="splice" data-sleeve="'+(group===4?'ground':'bus')+'" x="'+(splice.x-4)+
         '" y="'+(splice.y-2.5)+'" width="8" height="5" rx="1"/>':'')+
       (editable?'<path class="hit-wire" role="button" tabindex="0" aria-label="刪除 '+esc(connection(s,key))+'" data-action="remove-wire" data-value="'+key+'" d="'+d+'"/>':'');
@@ -407,15 +415,22 @@ function poleNode(n,active,zoom,edges) {
   const degree=edges.filter(key=>key.split('-').includes(id)).length;
   const shown=kind==='secondary'?name.slice(3):kind==='bus'?name:kind==='tank'?'外殼':
     kind==='rod'?(id==='left'?'左獨立':'右共用'):kind==='la-top'?'LA 上':kind==='cos-top'?'COS 上':kind==='la-bottom'?'LA 下':kind==='cos-bottom'?'COS 下':'';
-  const ly=kind==='secondary'?y-6:kind==='rod'?y+29:kind==='bus'?y+14:kind.endsWith('-bottom')?y+15:kind==='tank'?y-7:y-9;
+  const ly=kind==='secondary'?y-6:kind==='rod'?y-8:kind==='bus'?y+14:kind.endsWith('-bottom')?y+15:kind==='tank'?y-7:y-9;
   const selected=active&&exam.selected===id;
+  const badgeX=x+(kind==='la-bottom'?-9:8);
+  const badgeY=y+(kind==='secondary'?13:kind==='bus'?-5:5);
   return '<g data-node="'+id+'">'+
     label(x,ly,shown,'text-anchor="middle" class="pole-label '+kind+'"')+dot(x,y)+
-    (degree>=2?label(x+5,y+9,String(degree),'class="degree" data-degree="'+degree+'"'):'')+
+    (degree>=2?label(badgeX,badgeY,String(degree),'class="degree" text-anchor="middle" data-degree="'+degree+'"'):'')+
     (active?'<rect class="node-hit" x="'+(x-(zoom?9:8))+'" y="'+(y-(zoom?9:8))+'" width="'+
       (zoom?18:16)+'" height="'+(zoom?18:16)+'" rx="3" role="button" tabindex="0" aria-label="'+
       esc(name+'，'+degree+' 條線')+'" aria-pressed="'+Boolean(selected)+'" data-action="terminal" data-value="'+id+'"/>':'')+
     '</g>';
+}
+function voltageCaption(q) {
+  if (q.type==='Δ–Y') return '線對中性線 220V，線對線 380V。';
+  if (q.lv.length===4) return '燈力線對中性線 110V，線對線 220V。T2 X4 為 190V 高腳，僅供力線。';
+  return '低壓側線對線 220V。';
 }
 let lessonLayer=0;
 const layers=['全部顯示','1. 一次側高壓','2. 二次側互連','3. 低壓引接','4. 接地系統'];
@@ -432,10 +447,12 @@ function diagram(q,a,graded=null,answer=false,interactive=false) {
     (interactive?' id="practice-scroll"':'')+'><svg viewBox="40 125 530 680" class="pole'+
     (interactive?' practice':'')+'" role="'+(interactive?'group':'img')+'" aria-label="第三站電桿接線圖">'+
     poleBase(q,s)+poleWires(s,edges,interactive?a:null,layer,graded)+
+    s.coils.map(({x,y},i)=>label(x+45,y+37,'T'+(i+1),'text-anchor="middle" class="pole-label tank-name"')).join('')+
     Object.values(s.nodes).map(n=>poleNode(n,interactive,zoom,[...edges,...s.locked.map(([key])=>key)])).join('')+
     '</svg></div><figcaption class="legend"><b class="legend-red">紅：主迴路</b> · <b class="legend-blue">藍：避雷器</b> · '+
     '<b class="good">綠：地棒支線</b> · <b class="missing-text">橘：C 型套管</b>'+
-    (s.locked.length?' · 虛線：一次側預配 Δ（跨線弧不相接）':'')+'</figcaption></figure>';
+    (s.locked.length?' · 虛線：一次側預配 Δ（跨線弧不相接）':'')+
+    (answer||graded?'<br>'+voltageCaption(q):'')+'</figcaption></figure>';
 }
 let storageAvailable=true;
 const storageKey='station3-mastery-v1';
@@ -753,6 +770,21 @@ const actions={
     themeLabel();
   },
 };
+function centerRegion(scroller) {
+  const {nodes}=scenes[exam.number-1], selected=nodes[exam.selected];
+  const anchors={
+    high:{x:nodes.CAU.x-8,y:(nodes.HA.y+nodes.CAU.y)/2},
+    coils:selected&&['secondary','tank','bushing'].includes(selected.kind)?selected:
+      {x:(nodes['11'].x+nodes['14'].x)/2,y:nodes['11'].y+14},
+    low:{x:(nodes.right.x+nodes.R0.x)/2,y:(nodes.right.y+nodes.R2.y)/2},
+  };
+  const {x,y}=anchors[exam.zoom];
+  const svg=scroller.querySelector('svg');
+  const screen=new DOMPoint(x,y).matrixTransform(svg.getScreenCTM());
+  const bounds=scroller.getBoundingClientRect();
+  scroller.scrollTo(scroller.scrollLeft+screen.x-bounds.left-scroller.clientWidth/2,
+    scroller.scrollTop+screen.y-bounds.top-scroller.clientHeight/2);
+}
 function activate(control) {
   const action=control.dataset.action;
   const previous=$('#practice-scroll');
@@ -761,8 +793,8 @@ function activate(control) {
   render();
   const scroller=$('#practice-scroll');
   if (scroller) {
-    const region={high:0,coils:535,low:1030};
-    scroller.scrollTo(action==='zoom'?0:x,action==='zoom'?(region[exam.zoom]??0):y);
+    if (action==='zoom'&&exam.zoom) centerRegion(scroller);
+    else scroller.scrollTo(action==='zoom'?0:x,action==='zoom'?0:y);
   }
   if (action==='submit') ($('#blitz-summary')??$('#result')).focus();
   if (['blitz','blitz-next','retry'].includes(action)) $('#attempt').focus();

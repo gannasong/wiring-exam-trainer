@@ -37,6 +37,15 @@ for (const [engine, options, name] of [
       await press(pin(a))
       await press(pin(b))
     }
+    const visiblePins=ids=>page.locator('#practice-scroll').evaluate((scroller,ids)=>{
+      const area=scroller.getBoundingClientRect()
+      return ids.map(id=>{
+        const node=scroller.querySelector('[data-node="'+id+'"] [role="button"]')
+        const {left,right,top,bottom,width,height}=node.getBoundingClientRect()
+        return left>=area.left&&right<=area.left+scroller.clientWidth&&top>=area.top&&
+          bottom<=area.top+scroller.clientHeight&&width>=44&&height>=44
+      })
+    },ids)
     const layout=async ()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
     const body=parent=>page.locator(parent+' .prompt li').allTextContents()
     const assertPrompt=async (parent,i)=>{
@@ -78,10 +87,17 @@ for (const [engine, options, name] of [
     await page.locator('#pick').selectOption('1')
     if (shots&&options.hasTouch) await page.locator('#attempt .pole').screenshot({path:join(shots,'iphone-practice.png')})
     if (options.hasTouch) {
+      await act('zoom','high')
+      assert.deepEqual(await visiblePins(['HA','LAU','CAU']),[true,true,true])
+      await act('zoom','low')
+      assert.deepEqual(await visiblePins(['R0','right']),[true,true])
       await act('zoom','coils')
-      assert.ok((await pin('14').boundingBox()).width>=44)
+      assert.deepEqual(await visiblePins(['11','13','12','14']),[true,true,true,true])
       await layout()
-      if (shots) await page.locator('#practice-scroll').screenshot({path:join(shots,'iphone-practice-zoom.png')})
+      if (shots) {
+        await page.locator('#practice-scroll').evaluate(node=>node.scrollIntoView({block:'center'}))
+        await page.screenshot({path:join(shots,'iphone-practice-zoom.png')})
+      }
     }
     await pin('13').focus()
     await page.keyboard.press('Enter')
@@ -104,7 +120,10 @@ for (const [engine, options, name] of [
     if (options.hasTouch) {
       await act('zoom','full')
       assert.equal(await pin('14').getAttribute('aria-pressed'),'true')
+      await act('zoom','low')
+      assert.equal(await pin('14').getAttribute('aria-pressed'),'true')
       await act('zoom','coils')
+      assert.deepEqual(await visiblePins(['14']),[true])
     }
     await press(pin('14'))
     await nodeWire('21-14')
@@ -134,6 +153,9 @@ for (const [engine, options, name] of [
     assert.match(await page.locator('#result').innerText(),/不允許：T1 外殼 ↔ N 被接地/)
     await act('compare')
     assert.ok(await page.locator('#answer .pole').isVisible())
+    assert.equal(await page.locator('#answer [data-wire="G2-right"]').count(),1)
+    assert.match(await page.locator('#answer figcaption').innerText(),/線對線 220V/)
+    assert.equal(await page.locator('#answer [data-wire="12-13"].jumper').count(),1)
     await page.locator('#pick').selectOption('3')
     await nodeWire('14-21')
     await act('clear')
@@ -170,6 +192,7 @@ for (const [engine, options, name] of [
       seen.add(i)
       await assertPrompt('#attempt',i)
       assert.equal(await page.locator('#exam-title').textContent(),'計時練習')
+      assert.doesNotMatch(await page.locator('#attempt figcaption').innerText(),/110V|190V|220V|380V/)
       if (round!==0) await solve(i)
       await act('submit')
       assert.match(await page.locator('#result h2').textContent(),round===0?/未通過/:/全數通過/)
