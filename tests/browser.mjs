@@ -5,7 +5,7 @@ import { prompts } from './prompts.mjs'
 const { chromium, webkit, devices } = await import(process.env.TRAINER_PLAYWRIGHT)
 const target=process.env.TRAINER_TARGET ?? 'index.html'
 const url=/^https:\/\//.test(target)?new URL(target).href:pathToFileURL(resolve(target)).href
-const live=url.startsWith('https:')
+const isLiveTarget=url.startsWith('https:')
 const navigation=request=>request.isNavigationRequest()&&request.resourceType()==='document'&&
   !request.frame().parentFrame()&&request.method()==='GET'&&request.url()===url
 
@@ -24,12 +24,12 @@ for (const [engine, options, name] of [
   const browser=await engine.launch()
   try {
     const context=await browser.newContext(options)
-    await context.route(/^https?:/,route=>live&&navigation(route.request())?route.continue():route.abort())
+    await context.route(/^https?:/,route=>isLiveTarget&&navigation(route.request())?route.continue():route.abort())
     const page=await context.newPage()
     const errors=[], requests=[]
     page.on('pageerror',error=>errors.push(String(error)))
     page.on('console',m=>{if(m.type()==='error') errors.push(m.text())})
-    page.on('request',r=>{if(/^https?:/.test(r.url())&&!(live&&navigation(r))) requests.push(r.url())})
+    page.on('request',r=>{if(/^https?:/.test(r.url())&&!(isLiveTarget&&navigation(r))) requests.push(r.url())})
     const press=async locator=>options.hasTouch?locator.tap():locator.click()
     const control=(action,value='',parent='#exam')=>page.locator(parent+' [data-action="'+action+'"][data-value="'+value+'"]')
     const act=(action,value='',parent='#exam')=>press(control(action,value,parent))
