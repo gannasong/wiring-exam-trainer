@@ -163,7 +163,11 @@ async function traceQuestion(page, touch, question, seed, trace) {
     replace(edges.filter(edge => edge !== '11-21'))
   })
   await step('undo list deletion', undo)
-  if (question === 1) await step('nearest overlapping wire gets the pointer hit', () => checkOverlap(page, touch, control))
+  if (question === 1) await step('nearest overlapping wire gets the pointer hit', async () => {
+    await act('zoom', 'coils')
+    await checkOverlap(page, touch, control)
+    await act('zoom', 'full')
+  })
   await wireConfirmation(page, touch, control, geometry, step, () => {
     replace(edges.filter(edge => edge !== '11-14'))
   })
