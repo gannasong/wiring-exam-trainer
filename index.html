@@ -462,7 +462,7 @@ function poleNode(n,active,zoom,edges) {
   const ly=kind==='secondary'?y-6:kind==='rod'?y+4:kind==='bus'?y+14:kind.endsWith('-bottom')?y+15:kind==='tank'?y-7:y-9;
   const selected=active&&exam.selected===id;
   const badgeX=x+(kind==='la-bottom'?-9:8);
-  const badgeY=y+(kind==='secondary'?13:kind==='bus'?-5:5);
+  const badgeY=y+(id==='13'?8:kind==='secondary'?13:kind==='bus'?-5:5);
   return '<g data-node="'+id+'">'+
     label(lx,ly,shown,'text-anchor="middle" class="pole-label '+kind+'"')+dot(x,y)+
     (degree>=2?label(badgeX,badgeY,String(degree),'class="degree" text-anchor="middle" data-degree="'+degree+'"'):'')+
@@ -486,7 +486,7 @@ function cutLabels(s,layer) {
   return Object.entries(s.lengths).map(([edge,cm])=>{
     const group=wireClass(...edge.split('-').map(id=>s.nodes[id]))[0];
     if (layer&&layer!==group) return '';
-    const [x,y]=cutLabelPositions[edge];
+    const [x,y]=edge==='CCD-P21'&&s.apparatus.length===3?[451,347]:cutLabelPositions[edge];
     return label(x,y,cm,'class="cut-length" text-anchor="middle" data-length-for="'+edge+'"');
   }).join('');
 }

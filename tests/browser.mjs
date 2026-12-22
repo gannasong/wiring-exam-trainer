@@ -107,6 +107,46 @@ for (const [engine, options, name] of [
             .map(dot=>[key,dot.parentNode.dataset.node])
         })),[])
     }
+    const checkCutLabelsAndBadges=async i=>{
+      const failures=await page.locator('#lesson .pole').evaluate(svg=>{
+        const canvas=document.createElement('canvas').getContext('2d')
+        const ink=node=>{
+          const style=getComputedStyle(node)
+          canvas.font=style.fontSize+' '+style.fontFamily
+          canvas.textAlign='center'
+          const m=canvas.measureText(node.textContent)
+          const x=Number(node.getAttribute('x')), y=Number(node.getAttribute('y'))
+          return [x-m.actualBoundingBoxLeft,y-m.actualBoundingBoxAscent,x+m.actualBoundingBoxRight,y+m.actualBoundingBoxDescent]
+        }
+        const overlaps=([l,t,r,b],[L,T,R,B])=>l<R&&r>L&&t<B&&b>T
+        const paths=[...svg.querySelectorAll('path[data-wire].orange')]
+        const labels=[...svg.querySelectorAll('[data-length-for]')].filter(node=>
+          paths.some(path=>path.dataset.wire===node.dataset.lengthFor))
+        const failures=labels.flatMap(node=>{
+          const {x,y,width,height}=node.getBBox()
+          const distance=path=>{
+            const length=path.getTotalLength(), steps=Math.ceil(length)
+            return Math.min(...Array.from({length:steps+1},(_,j)=>{
+              const point=path.getPointAtLength(j*length/steps)
+              return Math.hypot(point.x-x-width/2,point.y-y-height/2)
+            }))
+          }
+          const edge=node.dataset.lengthFor
+          const own=distance(paths.find(path=>path.dataset.wire===edge))
+          const other=Math.min(...paths.filter(path=>path.dataset.wire!==edge).map(distance))
+          return (own>25||own+5>other)?[{edge,own,other}]:[]
+        })
+        const badge=svg.querySelector('[data-node="13"] .degree')
+        if (badge) {
+          const neighbors=[...svg.querySelectorAll('.tank-name,[data-node="11"] .degree,[data-node="12"] .degree')]
+          for (const neighbor of neighbors) {
+            if (overlaps(ink(badge),ink(neighbor))) failures.push({badge:'T1 X3',neighbor:neighbor.textContent})
+          }
+        }
+        return failures
+      })
+      assert.deepEqual(failures,[],'Q'+(i+1)+' primary cut labels and X3 badge')
+    }
     const shots=process.env.TRAINER_SHOTS
     await page.goto(url)
     assert.equal(await page.locator('#exam-title').textContent(),'盲抽練習')
@@ -127,6 +167,7 @@ for (const [engine, options, name] of [
       const all=await page.locator('#lesson [data-wire]').count()
       await checkCanonicalDrops(i)
       await checkGroundDots()
+      if ([0,1,3,4].includes(i)) await checkCutLabelsAndBadges(i)
       const lengths=page.locator('#lesson [data-length-for]')
       assert.equal(await lengths.count(),[9,9,5,5,5,5][i])
       await act('lengths','','#lesson')
@@ -289,7 +330,11 @@ for (const [engine, options, name] of [
     await press(page.locator('#theme'))
     assert.deepEqual(await colors(),['#172731','rgb(124, 207, 255)','rgb(255, 150, 93)','rgb(244, 213, 85)','rgb(255, 136, 145)','rgb(212, 179, 255)','rgb(117, 223, 169)'])
     await checkContrast([23,39,49])
-    if (shots) await page.locator('#lesson .pole').screenshot({path:join(shots,name+'-q2-dark.png')})
+    for (const i of [0,1,3,4]) {
+      await act('lesson',i+1,'#lesson')
+      await checkCutLabelsAndBadges(i)
+      if (shots) await page.locator('#lesson .pole').screenshot({path:join(shots,name+'-q'+(i+1)+'-dark.png')})
+    }
     await tab('exam')
     await act('blitz')
     const seen=new Set()
