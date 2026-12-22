@@ -31,6 +31,15 @@ for (const [engine, options, name] of [
     const act=(action,value='',parent='#exam')=>press(control(action,value,parent))
     const tab=value=>act('tab',value,'nav')
     const pin=id=>page.locator('#attempt [data-node="'+id+'"] [role="button"]')
+    const fixed=key=>page.locator('#attempt [data-fixed="'+key+'"]')
+    const checkFixed=async i=>{
+      const count=secondary[i][1]
+      assert.equal(await page.locator('#attempt [data-fixed].jumper').count(),count)
+      for (const key of ['12-13','22-23','32-33'].slice(0,count)) {
+        assert.equal(await fixed(key).count(),1)
+        assert.equal(await control('remove-wire',key).count(),0)
+      }
+    }
     const edge=key=>page.locator('#attempt [data-wire="'+key+'"]')
     const nodeWire=async key=>{
       const [a,b]=key.split('-')
@@ -190,6 +199,8 @@ for (const [engine, options, name] of [
       assert.equal(await page.locator('#attempt [data-length-for]').count(),0)
       assert.equal(await page.locator('#exam-title').textContent(),'試題'+'一二三四五六'[i])
       await layout()
+      await checkFixed(i)
+      assert.equal(await page.locator('#attempt path.rose').count(),0)
       const alternative=['14','12','14','12','14','34'][i]
       await nodeWire(alternative+'-R0')
       assert.equal(await edge(alternative+'-R0').count(),1)
@@ -214,9 +225,8 @@ for (const [engine, options, name] of [
     await page.keyboard.press('Enter')
     await pin('12').focus()
     await page.keyboard.press('Space')
-    assert.equal(await edge('12-13').count(),1)
-    await act('undo')
-    assert.equal(await edge('12-13').count(),0)
+    await checkFixed(0)
+    assert.ok(await control('undo').isDisabled())
     await nodeWire('HA-CAU')
     await nodeWire('CAU-LAU')
     await nodeWire('14-21')
@@ -266,7 +276,7 @@ for (const [engine, options, name] of [
     assert.ok(await page.locator('#answer .pole').isVisible())
     assert.equal(await page.locator('#answer [data-wire="G1-left"]').count(),1)
     assert.match(await page.locator('#answer figcaption').innerText(),/線對線 220V/)
-    assert.equal(await page.locator('#answer [data-wire="12-13"].jumper').count(),1)
+    assert.equal(await page.locator('#answer [data-fixed="12-13"].jumper').count(),1)
     assert.equal(await page.locator('#answer [data-length-for]').count(),0)
     await act('lengths','','#answer')
     assert.equal(await page.locator('#answer [data-length-for="P12-P21"]').textContent(),'60')
@@ -275,6 +285,7 @@ for (const [engine, options, name] of [
     await act('clear')
     assert.equal(await page.locator('#attempt [data-wire]').count(),0)
     assert.equal(await page.locator('#attempt [data-locked]').count(),6)
+    await checkFixed(2)
 
     async function activeIndex() {
       const actual=await body('#attempt')
@@ -282,12 +293,12 @@ for (const [engine, options, name] of [
       assert.ok(i>=0)
       return i
     }
-    async function solve(i,classic=false) {
+    async function solve(i,classic=false,full=false) {
       const [links,tanks,groove]=secondary[i]
       const la=[3,4].includes(i)?['LAD-LCD']:['LAD-LBD','LBD-LCD']
-      if (i%2===0||classic) {
+      if (i%2===0||classic||full) {
         const phases=[3,4].includes(i)?['A','C']:['A','B','C']
-        const feeds=i===2?[]:i===4?['CAD-P11','CCD-P21']:classic?
+        const feeds=tanks===3?[]:phases.length===2?['CAD-P11','CCD-P21']:classic?
           ['CAD-P11','CBD-P12','P12-P21','CCD-P22']:['CAD-P11','P12-P21','CCD-P21','CBD-P22']
         for (const key of [...phases.flatMap(p=>['H'+p+'-C'+p+'U','C'+p+'U-L'+p+'U']),...feeds]) {
           await nodeWire(key)
@@ -295,7 +306,7 @@ for (const [engine, options, name] of [
       } else {
         await act('prefill')
       }
-      await act('short-all')
+      await checkFixed(i)
       for (const key of [...links,'G1-G2',...(tanks===3?['G2-G3']:[]),'G1-left','R0-left',
         ...la,'LAD-right']) await nodeWire(key)
       await act('groove',groove)
@@ -306,10 +317,23 @@ for (const [engine, options, name] of [
     await act('submit')
     assert.match(await page.locator('#result h2').textContent(),/全數通過/)
     assert.match(await page.locator('#result').innerText(),/電氣正確！學校範本是共用 C 相（COS2→T2右、COS3→T2左）/)
+    for (const i of [0,1,2,3,4,5]) {
+      await page.locator('#pick').selectOption(String(i+1))
+      await solve(i,false,true)
+      await act('submit')
+      assert.match(await page.locator('#result h2').textContent(),/全數通過/)
+      await act('compare')
+      await act('lengths','','#answer')
+      if (shots) {
+        for (const [selector,role] of [['#attempt .pole','practice'],['#answer .pole','compare']]) {
+          await page.locator(selector).screenshot({path:join(shots,name+'-q'+(i+1)+'-'+role+'.png')})
+        }
+      }
+    }
     await tab('lesson')
     await act('lesson',2,'#lesson')
     const colors=()=>page.locator('#lesson .pole').evaluate(svg=>{
-      const selectors=['.tap','.orange','.yellow','.red','.purple','.earth']
+      const selectors=['.rose','.tap','.orange','.yellow','.red','.purple','.earth']
       const background=getComputedStyle(svg).getPropertyValue('--panel').trim()
       return [background,...selectors.map(selector=>getComputedStyle(svg.querySelector(selector)).stroke)]
     })
@@ -325,10 +349,10 @@ for (const [engine, options, name] of [
         assert.ok((Math.max(bg,ink)+.05)/(Math.min(bg,ink)+.05)>=3,wire)
       }
     }
-    assert.deepEqual(await colors(),['#fff','rgb(41, 125, 168)','rgb(183, 76, 19)','rgb(134, 99, 0)','rgb(181, 43, 54)','rgb(104, 69, 152)','rgb(8, 119, 78)'])
+    assert.deepEqual(await colors(),['#fff','rgb(165, 27, 112)','rgb(41, 125, 168)','rgb(183, 76, 19)','rgb(134, 99, 0)','rgb(181, 43, 54)','rgb(104, 69, 152)','rgb(8, 119, 78)'])
     await checkContrast([255,255,255])
     await press(page.locator('#theme'))
-    assert.deepEqual(await colors(),['#172731','rgb(124, 207, 255)','rgb(255, 150, 93)','rgb(244, 213, 85)','rgb(255, 136, 145)','rgb(212, 179, 255)','rgb(117, 223, 169)'])
+    assert.deepEqual(await colors(),['#172731','rgb(255, 130, 203)','rgb(124, 207, 255)','rgb(255, 150, 93)','rgb(244, 213, 85)','rgb(255, 136, 145)','rgb(212, 179, 255)','rgb(117, 223, 169)'])
     await checkContrast([23,39,49])
     for (const i of [0,1,3,4]) {
       await act('lesson',i+1,'#lesson')
@@ -345,6 +369,8 @@ for (const [engine, options, name] of [
       assert.equal(await page.locator('#exam-title').textContent(),'計時練習')
       assert.doesNotMatch(await page.locator('#attempt figcaption').innerText(),/110V|190V|220V|380V/)
       assert.equal(await control('lengths').count(),0)
+      await checkFixed(i)
+      assert.equal(await page.locator('#attempt path.rose').count(),0)
       if (round!==0) await solve(i)
       await act('submit')
       assert.match(await page.locator('#result h2').textContent(),round===0?/未通過/:/全數通過/)

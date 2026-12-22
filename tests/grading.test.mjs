@@ -132,7 +132,7 @@ for (const [i, [,links,,groove]] of rows.entries()) {
   const feeds = tanks===3 ? [] : phases.length===2 ?
     ['CA D-P11','CC D-P21'] : ['CA D-P11','P12-P21','CC D-P21','CB D-P22']
   const prefill = [...high,...feeds.map(s=>s.replace(' ',''))]
-  const low = [...links,...schoolPins[i].map((p,j)=>p+'-R'+j),'12-13','22-23',...(tanks===3?['32-33']:[]),
+  const low = [...links,...schoolPins[i].map((p,j)=>p+'-R'+j),
     'G1-G2','G1-left','R0-left',...(tanks===3?['G2-G3']:[]),
     ...phases.slice(1).map((p,j)=>'L'+phases[j]+'D-L'+p+'D'),'LA D-right'.replace(' ','')]
   for (const scoped of [false,true]) {
@@ -140,6 +140,19 @@ for (const [i, [,links,,groove]] of rows.entries()) {
     test('Q'+(i+1)+' literal graph '+(scoped?'prefill':'full'),()=>{
       assert.deepEqual(Array.from(graph.gradeGraph(i+1,state).filter(x=>!x.ok)),[])
     })
+    if (!scoped) {
+      for (const p of phases) {
+        const jumper='C'+p+'U-L'+p+'U'
+        const other=phases.find(phase=>phase!==p)
+        const missing=state.edges.filter(key=>key!==jumper)
+        for (const [fault,edges] of [['missing',missing],['wrong phase',[...missing,'C'+p+'U-L'+other+'U']],
+          ['duplicate',[...state.edges,jumper.split('-').reverse().join('-')]]]) {
+          test('Q'+(i+1)+' rejects '+fault+' '+jumper,()=>{
+            assert.ok(graph.gradeGraph(i+1,{...state,edges}).some(item=>item.key==='primary'&&!item.ok))
+          })
+        }
+      }
+    }
     for (const extra of ['G1-R0','R0-right','14-R1','G1-left','bogus-R0']) {
       test('Q'+(i+1)+' rejects graph '+extra+' (scope '+scoped+')',()=>{
         assert.ok(graph.gradeGraph(i+1,{...state,edges:[...state.edges,extra]}).some(x=>!x.ok && x.hint))
@@ -182,7 +195,6 @@ for (const i of [1,3]) {
           const base=solution(i).filter(key=>!/-R[012]$/.test(key))
           const edges=[...base,neutral+'-R0',pair[0]+'-R1',pair[1]+'-R2']
           assert.ok(verifyGraph(i,edges).every(item=>item.ok))
-          assert.ok(verifyGraph(i,edges.filter(key=>key!=='12-13')).some(item=>item.key==='lv'&&!item.ok))
         }
       }
     }
@@ -221,7 +233,6 @@ for (const [i, remove, extra, message] of [
   [0,'H'+'A-CAU','CAU-HB','A 相 COS 上端'],
   [0,'CBD-P22','','B 相 COS 下端'],
   [1,'11-R1','24-R1','190V'],[3,'21-R2','24-R2','190V'],
-  [0,'12-13','','X3 與 X2'],
   [0,'G1-left','G1-R0','T1 外殼'],
   [0,'LAD-right','LAD-left','A 相 LA 下端'],
   [2,'','P11-P32','重複接線'],
@@ -234,9 +245,10 @@ for (const [i, remove, extra, message] of [
   })
 }
 test('Q3 and Q6 share only the six physical preset paths with two isolated humps',()=>{
-  assert.equal(graph.scenes[2].locked,graph.scenes[5].locked)
-  assert.equal(graph.scenes[2].locked.length,6)
-  assert.equal(graph.scenes[2].locked.flatMap(route=>route[2]).length,2)
+  const presets=i=>graph.scenes[i].fixed.filter(([,points])=>points)
+  assert.deepEqual(presets(2),presets(5))
+  assert.equal(presets(2).length,6)
+  assert.equal(presets(2).flatMap(route=>route[2]).length,2)
 })
 test('Q5 matches Q4 equipment coordinates and omits the B loop and devices',()=>{
   const equipmentNodes = s => JSON.stringify(Object.values(s.nodes).filter(n=>!['bus','rod'].includes(n.kind)))

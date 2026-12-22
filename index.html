@@ -54,10 +54,10 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .pole-base .pole-shaft{stroke:var(--muted);stroke-dasharray:10 6}
 .pole .unused{opacity:.4}.pole .pole-label{font-size:10px}.pole .pole-label.secondary{font-size:8px}
 .pole .degree{fill:var(--accent);font-size:8px}.pole .pole-wire{fill:none;stroke-width:1.9;pointer-events:none}
-.pole .red{stroke:var(--red)}.pole .blue{stroke:#3684c3}.pole .earth{stroke:var(--green)}
+.pole .red{stroke:var(--red)}.pole .rose{stroke:var(--rose,#a51b70)}.pole .earth{stroke:var(--green)}
 .pole .purple,.legend-purple{--wire-color:var(--purple)}
-@media(prefers-color-scheme:dark){:root:not([data-theme]){--tap:#7ccfff;--primary:#ff965d;--drop:#f4d555;--fixed:#dce4e9}}
-:root[data-theme="dark"]{--tap:#7ccfff;--primary:#ff965d;--drop:#f4d555;--fixed:#dce4e9}
+@media(prefers-color-scheme:dark){:root:not([data-theme]){--rose:#ff82cb;--tap:#7ccfff;--primary:#ff965d;--drop:#f4d555;--fixed:#dce4e9}}
+:root[data-theme="dark"]{--rose:#ff82cb;--tap:#7ccfff;--primary:#ff965d;--drop:#f4d555;--fixed:#dce4e9}
 .pole .tap,.legend-tap{--wire-color:var(--tap,#297da8)}
 .pole .orange,.legend-orange{--wire-color:var(--primary,#b74c13)}
 .pole .yellow,.legend-yellow{--wire-color:var(--drop,#866300)}
@@ -73,7 +73,7 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .pole .splice{fill:#ec970d;stroke:var(--panel);stroke-width:.65;pointer-events:none}
 .pole .node-hit{fill:transparent;stroke:transparent}.pole .node-hit[aria-pressed="true"]{fill:var(--accent);fill-opacity:.3}
 .pole .hit-wire:focus-visible{stroke:var(--accent)}
-.legend-red{color:var(--red)}.legend-blue{color:#3684c3}
+.legend-red{color:var(--red)}.legend-rose{color:var(--rose,#a51b70)}
 .wire-list{padding-left:22px}.wire-list li{margin:5px 0}.wire-list button{margin-left:6px}
 .prompt li{margin-bottom:.35rem}.prompt ol{padding-left:24px}
 </style>
@@ -196,7 +196,7 @@ function poleScene(q,index) {
   }));
   const nodes={};
   const add=(id,x,y,kind,name)=>{nodes[id]={id,x,y,kind,name};};
-  const high=[], shorts=[], tanks=[], arresters=[], lengths={};
+  const high=[], bridges=[], tanks=[], arresters=[], lengths={};
   for (const p of apparatus) {
     const [y,loop,x]=phaseGeometry[p];
     add('H'+p,loop,y+8,'phase',p+' 相高壓環');
@@ -217,7 +217,7 @@ function poleScene(q,index) {
     });
     ['1','3','2','4'].forEach((number,j)=>add(t+number,x+14+j*21,y+17,'secondary',terminal(t+number)));
     add('G'+t,x+45,y+55,'tank','T'+t+' 外殼');
-    shorts.push(keyLink(t+'3',t+'2'));
+    bridges.push([keyLink(t+'3',t+'2')]);
     tanks.push('G'+t);
   });
   rowsFor(q).forEach((name,i)=>add('R'+i,nodes[q.lv[i]].x,604+34*i,'bus','Nabc'[i]+' '+name));
@@ -228,10 +228,10 @@ function poleScene(q,index) {
   const laChain=arresters.slice(1).map((p,i)=>keyLink(arresters[i],p));
   laChain.forEach((key,i)=>{lengths[key]=apparatus.length===2?180:[160,70][i];});
   const canonicalHigh=[...high,...Object.keys(primary)];
-  return {nodes,apparatus,coils,high:canonicalHigh,shorts,tanks,arresters,lengths:{...lengths,...primary},
+  const locked=q.primary==='delta'?presetGeometry:[];
+  return {nodes,apparatus,coils,high:canonicalHigh,fixed:[...locked,...bridges],tanks,arresters,lengths:{...lengths,...primary},
     classicHigh:q.primary==='vv'?[...high,...classicV]:[],
-    locked:q.primary==='delta'?presetGeometry:[],
-    solution:[...canonicalHigh,...shorts,...q.links,...q.lv.map((p,i)=>keyLink(p,'R'+i)),
+    solution:[...canonicalHigh,...q.links,...q.lv.map((p,i)=>keyLink(p,'R'+i)),
       ...tanks.slice(1).map((p,i)=>keyLink(tanks[i],p)),keyLink(tanks[0],'left'),
       ...laChain,keyLink(arresters[0],'right'),'R0-left']};
 }
@@ -240,6 +240,7 @@ function gradeGraph(number,a) {
   const q=questions[number-1], s=scenes[number-1];
   const expected=new Set([...s.high,...s.classicHigh]);
   const edges=new Set(a.prefill?s.high:[]);
+  const fixed=new Map(s.fixed);
   const actual=new Set();
   const groups={links:[],lv:[],tank:[],la:[],system:[],primary:[]};
   const issues=[];
@@ -250,8 +251,10 @@ function gradeGraph(number,a) {
     const key=keyLink(u,v), names=[u,v].map(describe).join(' ↔ ');
     if (!Object.hasOwn(s.nodes,u)||!Object.hasOwn(s.nodes,v)||u===v||rest.length) {
       issue('links','端點無效：'+String(raw));
-    } else if (actual.has(key)||s.locked.some(([id])=>id===key)) {
-      issue(expected.has(key)||s.locked.some(([id])=>id===key)?'primary':'links','重複接線：'+names);
+    } else if (fixed.has(key)&&!fixed.get(key)) {
+      continue;
+    } else if (actual.has(key)||fixed.has(key)) {
+      issue(expected.has(key)||fixed.has(key)?'primary':'links','重複接線：'+names);
     } else {
       actual.add(key);
       edges.add(key);
@@ -261,7 +264,6 @@ function gradeGraph(number,a) {
   const touches=(pair,kind)=>pair.some(id=>s.nodes[id].kind===kind);
   const highKinds=['phase','cos-top','cos-bottom','la-top','bushing'];
   for (const key of edges) {
-    if (s.shorts.includes(key)) continue;
     const pair=key.split('-'), [u,v]=pair;
     if (pair.every(id=>s.nodes[id].kind==='secondary')) groups.links.push(key);
     else if (touches(pair,'secondary')&&touches(pair,'bus')) groups.lv.push(key);
@@ -303,10 +305,10 @@ function gradeGraph(number,a) {
   });
   const primaryOK=(school||classic)&&!issues.some(item=>item.key==='primary');
   const projected={primary:primaryOK?q.primary:'',bTie:primaryOK?(classic?'classic':'shared'):'',links:groups.links,
-    lv,shorts:s.shorts.map(k=>edges.has(k)),groove:a.groove,
+    lv,shorts:s.fixed.filter(([,points])=>!points).map(()=>true),groove:a.groove,
     tank:grounded(groups.tank,s.tanks,'left','tank')?'left':'',
     la:grounded(groups.la,s.arresters,'right','la')?'right':'',system:groups.system.length?'left':''};
-  const results=grade(number,projected);
+  const results=grade(number,projected).filter(item=>!item.key.startsWith('short'));
   for (const item of results) {
     if (item.ok) continue;
     if (item.key==='links') item.hint+=' 目前：'+(groups.links.map(describeEdge).join('、')||'未接');
@@ -343,7 +345,6 @@ function cutout(x,y) {
 }
 function cosBack(x) {
   return '<g transform="translate('+x+' 0)">'+
-    path('M4 260C13 260 10 244 20 244C28 244 25 253 32 253')+
     cutout(32,254)+cutout(28,289)+
     path('M38 256C57 250 63 260 60 274M38 260C53 255 58 260 55 273'+
       'M55 289C54 303 52 319 44 319C36 319 32 314 33 308M51 289C50 301 49 314 44 314C39 314 37 310 37 307')+
@@ -362,7 +363,7 @@ function transformer({x,y,phases}) {
 function poleBase(q,s) {
   const rods=[['left',773],['right',746]].map(([id,earth])=>{
     const {x,y}=s.nodes[id];
-    const pipe=id==='right'&&s.locked.length?path(presetPath([[x,y],[x,earth]],[[x,357],[x,381]])):
+    const pipe=id==='right'&&q.primary==='delta'?path(presetPath([[x,y],[x,earth]],[[x,357],[x,381]])):
       rect(x-3,y,6,earth-y);
     return '<g data-pipe="'+id+'">'+pipe+line(x-8,earth,x+8,earth)+
       line(x-5.3,earth+4,x+5.3,earth+4)+line(x-2.5,earth+8,x+2.5,earth+8)+'</g>';
@@ -377,8 +378,8 @@ function poleBase(q,s) {
   return '<g class="pole-base"><path class="pole-shaft" d="M281 130V794M316 130V794"/>'+rails+
     s.apparatus.map(p=>cosBack(phaseGeometry[p][2])).join('')+rect(109,273,374,17)+
     path('M483 273L488 277V290H483Z')+line(109,286,483,286)+
-    s.apparatus.map(p=>porcelain(phaseGeometry[p][2])).join('')+(s.locked.length?rods:'')+
-    s.coils.map(transformer).join('')+(s.locked.length?'':rods)+buses+'</g>';
+    s.apparatus.map(p=>porcelain(phaseGeometry[p][2])).join('')+(q.primary==='delta'?rods:'')+
+    s.coils.map(transformer).join('')+(q.primary==='delta'?'':rods)+buses+'</g>';
 }
 function presetPath(points,bridges) {
   let d='M'+points[0].join(' ');
@@ -393,9 +394,21 @@ function presetPath(points,bridges) {
   });
   return d;
 }
-function poleRoute(u,v,nodes) {
+function poleRoute(u,v,nodes,visible) {
+  if (u.kind==='cos-top'&&v.kind==='la-top') {
+    return 'M'+v.x+' '+v.y+'C'+(v.x+3)+' 219 '+(u.x-9)+' 221 '+u.x+' '+u.y;
+  }
   if (u.kind==='bus'&&v.kind==='secondary') return poleRoute(v,u,nodes);
   if (u.kind==='secondary'&&v.kind==='bus'&&u.x===v.x) return 'M'+u.x+' '+u.y+'V'+v.y;
+  if (nodes.CBD&&nodes.P12&&nodes.P11.y===414) {
+    const schoolFeed=schoolPrimaryRoutes[u.id+'-'+v.id];
+    if (schoolFeed) return visible.has('CCD-P21')?schoolFeed:schoolFeed.replace('V383M425 393','');
+  }
+  if (nodes.P11.y===436) {
+    const deltaLink=deltaSecondaryRoutes[u.id+'-'+v.id];
+    if (deltaLink) return visible.has('11-34')?deltaLink:
+      deltaLink.replace(/V469M\d+ 477/g,'V477').replace(/M\d+ 469V462/g,'V462');
+  }
   if (v.id==='R0'&&u.kind==='secondary') {
     const lower=nodes.left, below=lower.y+20;
     const x=Math.abs(u.x-lower.x)<12?lower.x+(u.x<lower.x?-16:16):u.x;
@@ -409,17 +422,38 @@ function poleRoute(u,v,nodes) {
   }
   if (v.kind==='rod') {
     const lane=v.x+(v.id==='left'?-15:15);
-    const leadY=u.kind==='tank'?u.y+16:u.kind==='la-bottom'?u.y+25:u.y;
+    const leadY=u.kind==='tank'?u.y+16:u.kind==='la-bottom'?348:u.y;
+    if (u.kind==='la-bottom') {
+      const approach=u.x-13;
+      return 'M'+u.x+' '+u.y+'L'+approach+' '+(u.y+11)+'V'+leadY+'H'+lane+'L'+v.x+' '+v.y;
+    }
     return 'M'+u.x+' '+u.y+'V'+leadY+'H'+lane+'V'+(v.y-10)+'L'+v.x+' '+v.y;
   }
   const dx=v.x-u.x, dy=v.y-u.y;
+  if (u.kind==='la-bottom'&&v.kind==='la-bottom') {
+    return 'M'+u.x+' '+u.y+'Q'+(u.x+9)+' 303 '+(u.x+9)+' 316q0 10 8 10H'+
+      (v.x-17)+'q8 0 8 -10Q'+(v.x-9)+' 303 '+v.x+' '+v.y;
+  }
   if (u.kind===v.kind&&u.kind!=='bushing') {
-    const offset=u.kind==='secondary'?(Math.abs(dx)<25?-13:42+Number(u.id[1])*6):14;
+    const offset=u.kind==='secondary'?(Math.abs(dx)<25?-13:21+Number(u.id[1])*3):14;
     return 'M'+u.x+' '+u.y+'C'+u.x+' '+(u.y+offset)+' '+v.x+' '+(v.y+offset)+' '+v.x+' '+v.y;
   }
   const middle=u.y+dy*.5;
   return 'M'+u.x+' '+u.y+'C'+u.x+' '+middle+' '+v.x+' '+middle+' '+v.x+' '+v.y;
 }
+const schoolPrimaryRoutes=freeze({
+  'CAD-P11':'M156 309V392Q156 409 178 414',
+  'CBD-P22':'M348 309V360H425V383M425 393V414',
+  'CCD-P21':'M442 309V388H367V398L377 414',
+  'P12-P21':'M226 414V405H360Q369 405 377 414',
+});
+const deltaSecondaryRoutes=freeze({
+  '11-34':'M129 462Q129 473 143 473H458Q472 473 472 462',
+  '14-21':'M192 462V469M192 477Q192 486 202 486H259Q269 486 269 477M269 469V462',
+  '24-31':'M332 462V469M332 477Q332 486 342 486H399Q409 486 409 477M409 469V462',
+  '14-24':'M192 462Q192 476 210 476H314Q332 476 332 462',
+  '24-34':'M332 462Q332 476 350 476H454Q472 476 472 462',
+});
 function wireClass(u,v) {
   const kinds=[u.kind,v.kind];
   if (kinds.includes('rod')) return [4,'earth'];
@@ -428,25 +462,37 @@ function wireClass(u,v) {
   if (kinds.includes('bus')) return [3,'yellow'];
   if (kinds.includes('secondary')) return [2,'red'];
   if (kinds.includes('phase')) return [1,'tap'];
-  return [1,kinds.includes('la-top')?'blue':'orange'];
+  return [1,kinds.includes('la-top')?'rose':'orange'];
 }
 const shownEdges=(s,a)=>[...new Set([...(a.prefill?s.high:[]),...a.edges])];
 function poleWires(s,edges,attempt,layer,graded) {
-  const presets=layer===0||layer===1?s.locked.map(([key,points,humps])=>{
+  const visible=new Set(edges);
+  const presets=s.fixed.map(([key,points,humps])=>{
+    if (layer&&layer!==(points?1:2)) return '';
+    if (!points) {
+      const [u,v]=key.split('-').map(id=>s.nodes[id]);
+      return '<path class="pole-wire red jumper" data-fixed="'+key+'" d="M'+u.x+' '+u.y+
+        'C'+u.x+' '+(u.y+8)+' '+v.x+' '+(v.y+8)+' '+v.x+' '+v.y+'"/>';
+    }
     const d=presetPath(points,humps);
     return (humps.length?'<path class="bridge-under" d="'+d+'"/>':'')+
       '<path class="pole-wire preset" data-locked="'+key+'" d="'+d+'"/>';
-  }).join(''):'';
-  const segments=edges.map(key=>{
+  }).join('');
+  const ordered=edges.map(key=>{
     const [u,v]=key.split('-').map(id=>s.nodes[id]);
     const [group,color]=wireClass(u,v);
+    return {key,u,v,group,color};
+  }).sort((a,b)=>Number(a.group===3)-Number(b.group===3));
+  const segments=ordered.map(({key,u,v,group,color})=>{
     if (layer&&layer!==group) return '';
-    const d=poleRoute(u,v,s.nodes), editable=attempt&&!(attempt.prefill&&s.high.includes(key));
+    const d=poleRoute(u,v,s.nodes,visible), editable=attempt&&!(attempt.prefill&&s.high.includes(key));
     const bus=[u,v].find(n=>n.kind==='bus');
     const splice=bus?(group===4?{x:bus.x-12,y:bus.y}:bus):null;
-    const jumper=s.shorts.includes(key)?' jumper':'';
     const wrong=graded?.some(item=>!item.ok&&item.hint.includes(connection(s,key)));
-    return '<path class="pole-wire '+color+jumper+(wrong?' wrong':'')+'" data-wire="'+key+'" d="'+d+'"/>'+
+    const secondary=[u,v].find(n=>n.kind==='secondary');
+    const crossing=group===3&&bus.x===secondary?.x?
+      '<path class="bridge-under" d="M'+bus.x+' '+(secondary.y+12)+'V'+(bus.y-8)+'"/>':'';
+    return crossing+'<path class="pole-wire '+color+(wrong?' wrong':'')+'" data-wire="'+key+'" d="'+d+'"/>'+
       (splice?'<rect class="splice" data-sleeve="'+(group===4?'ground':'bus')+'" x="'+(splice.x-4)+
         '" y="'+(splice.y-2.5)+'" width="8" height="5" rx="1"/>':'')+
       (editable?'<path class="hit-wire" role="button" tabindex="0" aria-label="刪除 '+esc(connection(s,key))+'" data-action="remove-wire" data-value="'+key+'" d="'+d+'"/>':'');
@@ -457,12 +503,12 @@ function poleNode(n,active,zoom,edges) {
   const {x,y,id,kind,name}=n;
   const degree=edges.filter(key=>key.split('-').includes(id)).length;
   const shown=kind==='secondary'?name.slice(3):kind==='bus'?name:kind==='tank'?'外殼':
-    kind==='rod'?(id==='left'?'左下共用':'右上獨立'):kind==='la-top'?'LA 上':kind==='cos-top'?'COS 上':kind==='la-bottom'?'LA 下':kind==='cos-bottom'?'COS 下':'';
+    kind==='rod'?(id==='left'?'左下共用':'右上獨立'):'';
   const lx=kind==='rod'?x+(id==='left'?-28:29):x;
-  const ly=kind==='secondary'?y-6:kind==='rod'?y+4:kind==='bus'?y+14:kind.endsWith('-bottom')?y+15:kind==='tank'?y-7:y-9;
+  const ly=kind==='secondary'?y-6:kind==='rod'?y+4:kind==='bus'?y+14:kind==='tank'?(y===500?y-4:y-7):y-9;
   const selected=active&&exam.selected===id;
-  const badgeX=x+(kind==='la-bottom'?-9:8);
-  const badgeY=y+(id==='13'?8:kind==='secondary'?13:kind==='bus'?-5:5);
+  const badgeX=x+(kind==='la-bottom'||kind==='secondary'&&id.endsWith('3')?-9:kind==='cos-top'?10:8);
+  const badgeY=y+(kind==='secondary'?7:kind==='bus'||kind==='rod'?-5:kind==='cos-top'?-4:3);
   return '<g data-node="'+id+'">'+
     label(lx,ly,shown,'text-anchor="middle" class="pole-label '+kind+'"')+dot(x,y)+
     (degree>=2?label(badgeX,badgeY,String(degree),'class="degree" text-anchor="middle" data-degree="'+degree+'"'):'')+
@@ -479,14 +525,15 @@ function voltageCaption(q) {
 let lessonLayer=0, lessonLengths=true;
 const cutLabelPositions=freeze({
   'CAU-HA':[120,213],'CBU-HB':[379,222],'CCU-HC':[478,232],
-  'CAD-P11':[146,377],'P12-P21':[262,407],'CCD-P21':[407,382],
-  'CBD-P22':[376,354],'LAD-LBD':[223,294],'LBD-LCD':[369,294],'LAD-LCD':[271,294],
+  'CAD-P11':[141,377],'P12-P21':[276,400],'CCD-P21':[400,383],
+  'CBD-P22':[375,355],'LAD-LBD':[223,321],'LBD-LCD':[395,321],'LAD-LCD':[271,321],
 });
 function cutLabels(s,layer) {
   return Object.entries(s.lengths).map(([edge,cm])=>{
     const group=wireClass(...edge.split('-').map(id=>s.nodes[id]))[0];
     if (layer&&layer!==group) return '';
-    const [x,y]=edge==='CCD-P21'&&s.apparatus.length===3?[451,347]:cutLabelPositions[edge];
+    const [x,y]=edge==='CAD-P11'&&s.apparatus.length===2?[150,377]:
+      edge==='CCD-P21'&&s.apparatus.length===3?[462,365]:cutLabelPositions[edge];
     return label(x,y,cm,'class="cut-length" text-anchor="middle" data-length-for="'+edge+'"');
   }).join('');
 }
@@ -506,15 +553,15 @@ function diagram(q,a,graded=null,answer=false,interactive=false) {
     (interactive?' id="practice-scroll"':'')+'><svg viewBox="40 125 530 680" class="pole'+
     (interactive?' practice':'')+'" role="'+(interactive?'group':'img')+'" aria-label="第三站電桿接線圖">'+
     poleBase(q,s)+poleWires(s,edges,interactive?a:null,layer,graded)+
-    s.coils.map(({x,y},i)=>label(x+45,y+37,'T'+(i+1),'text-anchor="middle" class="pole-label tank-name"')).join('')+
-    Object.values(s.nodes).map(n=>poleNode(n,interactive,zoom,[...edges,...s.locked.map(([key])=>key)])).join('')+
+    s.coils.map(({x,y},i)=>label(x+45,y+(q.primary==='delta'?42:37),'T'+(i+1),'text-anchor="middle" class="pole-label tank-name"')).join('')+
+    Object.values(s.nodes).map(n=>poleNode(n,interactive,zoom,[...edges,...s.fixed.map(([key])=>key)])).join('')+
     (lengths?cutLabels(s,layer):'')+
-    '</svg></div><figcaption class="legend"><b class="legend-tap">淺藍：高壓引線</b> · <b class="legend-blue">藍：COS 跳接 LA</b> · '+
+    '</svg></div><figcaption class="legend"><b class="legend-tap">淺藍：高壓引線</b> · <b class="legend-rose">━ 玫紅：COS 跳接 LA</b> · '+
     '<b class="legend-orange">橘：一次側</b> · <b class="legend-red">紅：二次側互連、外殼串接</b> · '+
     '<b class="legend-yellow">黃：低壓引接</b> · <b class="legend-purple">紫：LA 下端串接</b> · '+
     '<b class="good">綠：地棒支線</b> · 橘色方塊：C 型套管'+
-    (s.locked.length?' · 深色虛線：一次側預配 Δ':'')+
-    '<br>引線跨過橫列時，只有端點的接點與套管相接。'+
+    (q.primary==='delta'?' · 深色虛線：一次側預配 Δ':'')+
+    ' · 紅色點線：X3–X2 已短接<br>引線跨過橫列時，只有端點的接點與套管相接。'+
     (answer||graded?'<br>'+voltageCaption(q):'')+'</figcaption></figure>';
 }
 let storageAvailable=true;
@@ -636,7 +683,7 @@ function renderLesson() {
     '<div class="panel"><h2>三步推線</h2><ol class="flow">'+
     '<li><strong>一次側</strong><br>'+primaryConfigs[q.primary].label+'。'+
     primaryConfigs[q.primary].phases.map((p,i)=>'T'+(i+1)+' 接 '+p.map(x=>['A','B','C'][x]).join('–')).join('，')+'。'+(q.primary==='delta'?'一次側 Δ 接於術科場地已預接。':'')+'</li>'+
-    '<li><strong>二次側</strong><br>每具變壓器都要接上 X3–X2 短接片。二次側跨接 '+q.links.map(x=>nameList(x.split('-'))).join('；')+'。</li>'+
+    '<li><strong>二次側</strong><br>每具變壓器的 X3–X2 短接片已接好，不列入批改。二次側跨接 '+q.links.map(x=>nameList(x.split('-'))).join('；')+'。</li>'+
     '<li><strong>配低壓列與接地</strong><br>'+nameList(q.lv)+'。'+grooveLabels[q.groove]+'。'+equivalentNote(q)+'</li></ol>'+
     '<h3>重大缺點</h3><ul class="flow">'+
     '<li>（二）結線或低壓線配置不合題意。</li><li>（四）紮線錯誤。</li>'+
@@ -717,7 +764,7 @@ function renderExam() {
   const controls='<div class="panel"><h2>接線操作</h2><fieldset'+(locked?' disabled':'')+
     '><legend>接線範圍</legend><div class="buttons">'+
     button('高壓預配／專刷二次側','prefill','',a.prefill)+
-    button('全部短接','short-all')+button('復原新增','undo','',null,hasEditable?'':'disabled')+
+    button('復原新增','undo','',null,hasEditable?'':'disabled')+
     button('清除自接線','clear','',null,hasEditable?'':'disabled')+'</div></fieldset>'+
     optionButtons('groove','紮線',Object.entries(grooveLabels),a.groove,locked)+
     '<div class="buttons">'+button('交卷批改','submit','',null,
@@ -763,7 +810,7 @@ function render() {
 }
 function addEdges(keys) {
   const s=scenes[exam.number-1], a=exam.attempt;
-  const existing=new Set([...shownEdges(s,a),...s.locked.map(([key])=>key)]);
+  const existing=new Set([...shownEdges(s,a),...s.fixed.map(([key])=>key)]);
   const adds=keys.filter(key=>!existing.has(key));
   if (adds.length) edit({edges:[...a.edges,...adds]});
 }
@@ -785,7 +832,9 @@ function clearWires() {
   exam={...exam,selected:null};
 }
 function wireList(s,a,locked) {
-  return '<ol class="wire-list">'+shownEdges(s,a).map(key=>'<li>'+esc(connection(s,key))+
+  const fixed=s.fixed.map(([key,points])=>'<li>'+esc(connection(s,key))+
+    (points?' · Δ 預配':' · 已短接')+'</li>').join('');
+  return '<ol class="wire-list">'+fixed+shownEdges(s,a).map(key=>'<li>'+esc(connection(s,key))+
     (a.prefill&&s.high.includes(key)?' · 預配':button('刪除','remove-wire',key,null,
       (locked?'disabled ':'')+'aria-label="刪除 '+esc(connection(s,key))+'"'))+'</li>').join('')+'</ol>';
 }
@@ -811,7 +860,6 @@ const actions={
   lengths:()=>{if(tab==='lesson') lessonLengths=!lessonLengths; else exam={...exam,lengths:!exam.lengths};},
   zoom:value=>{exam={...exam,zoom:value==='full'?false:value};},
   prefill:()=>edit({prefill:!exam.attempt.prefill}),
-  'short-all':()=>addEdges(scenes[exam.number-1].shorts),
   undo:()=>removeWire(editableEdges(scenes[exam.number-1],exam.attempt).at(-1)),
   clear:clearWires,
   blitz:()=>startBlitz(questions.map((_,i)=>i+1)),
