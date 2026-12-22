@@ -8,6 +8,7 @@ const url=/^https:\/\//.test(target)?new URL(target).href:pathToFileURL(resolve(
 const isLiveTarget=url.startsWith('https:')
 const navigation=request=>request.isNavigationRequest()&&request.resourceType()==='document'&&
   !request.frame().parentFrame()&&request.method()==='GET'&&request.url()===url
+const layoutFailures=[]
 
 const secondary = [
   [['14-21','21-R0','11-R1','24-R2'],2,'top'],
@@ -170,6 +171,84 @@ for (const [engine, options, name] of [
     ])))
     await page.reload()
     await context.setOffline(true)
+    await tab('exam')
+    await page.locator('#pick').selectOption('1')
+    await nodeWire('HB-CBU')
+    const svg=page.locator('svg.practice')
+    await svg.evaluate(node=>scrollTo(0,scrollY+node.getBoundingClientRect().top-100))
+    const geometry=()=>svg.evaluate(node=>{
+      const rect=element=>{
+        const {x,y,width,height}=element.getBoundingClientRect()
+        return [x,y,width,height]
+      }
+      const scroller=node.parentElement
+      const status=scroller.previousElementSibling
+      const undoBar=document.querySelector('#undo-bar')
+      return {
+        scrollY, top:node.getBoundingClientRect().top, height:node.getBoundingClientRect().height,
+        status:rect(status), toolbar:[undoBar,status.previousElementSibling,
+          ...undoBar.querySelectorAll('button'),...status.previousElementSibling.querySelectorAll('button')].map(rect),
+      }
+    })
+    const tapPoint=point=>options.hasTouch?page.touchscreen.tap(point.x,point.y):page.mouse.click(point.x,point.y)
+    const tapCenter=async locator=>{
+      const point=await locator.evaluate(node=>{
+        const {x,y,width,height}=node.getBoundingClientRect()
+        const point={x:x+width/2,y:y+height/2}
+        return document.elementFromPoint(point.x,point.y)===node?point:null
+      })
+      assert.ok(point,'target center is directly hittable')
+      await tapPoint(point)
+    }
+    const emptyCanvas=()=>page.locator('#practice-scroll').evaluate(scroller=>{
+      const {left,right,top,bottom}=scroller.getBoundingClientRect()
+      for (let y=Math.max(top+10,60);y<Math.min(bottom,innerHeight)-5;y+=15)
+        for (let x=left+10;x<Math.min(right,innerWidth)-5;x+=15)
+          if (document.elementFromPoint(x,y)?.matches('svg.practice')) return {x,y}
+      return null
+    })
+    const wirePoint=locator=>locator.evaluate(path=>{
+      const p=path.getPointAtLength(path.getTotalLength()*.44)
+      return new DOMPoint(p.x,p.y).matrixTransform(path.getScreenCTM()).toJSON()
+    })
+    const pair=edge('CBU-LBU'), seed=edge('CBU-HB')
+    const peer=page.locator('#attempt [data-node="CBU"] .connected-peer')
+    const chip=control('confirm-wire','CBU-HB')
+    const baseline=await geometry()
+    let previous=baseline
+    const checkLayout=async (step,{selected=false,connected=false,wired=false,highlight=false}={})=>{
+      assert.equal(await pin('LBU').getAttribute('aria-pressed'),String(selected),step)
+      assert.equal(await peer.count(),Number(connected),step)
+      if (connected) assert.match(await pin('CBU').getAttribute('aria-label'),/可拆線/)
+      assert.equal(await pair.count(),Number(wired),step)
+      assert.equal(await seed.count(),1,step)
+      assert.equal(await chip.isVisible(),highlight,step)
+      assert.equal(await page.locator('svg.practice .selected-wire').count(),Number(highlight),step)
+      const current=await geometry()
+      console.log(name,step,JSON.stringify(current))
+      for (const [label,expected] of [['initial',baseline],['previous',previous]]) {
+        try { assert.deepEqual(current,expected,name+' '+step+' vs '+label) }
+        catch (error) { layoutFailures.push(error) }
+      }
+      previous=current
+    }
+    await checkLayout('idle')
+    await tapCenter(pin('LBU'))
+    await checkLayout('node without peers',{selected:true})
+    await tapCenter(pin('CBU'))
+    await checkLayout('add',{wired:true})
+    await tapCenter(pin('LBU'))
+    await checkLayout('node with peer',{selected:true,connected:true,wired:true})
+    await tapCenter(pin('CBU'))
+    await checkLayout('delete')
+    await tapPoint(await wirePoint(seed))
+    await checkLayout('highlight',{highlight:true})
+    const blank=await emptyCanvas()
+    assert.ok(blank)
+    await tapPoint(blank)
+    await checkLayout('cancel')
+    await tapCenter(control('undo'))
+    await checkLayout('undo',{wired:true})
     await tab('mastery')
     assert.match(await page.locator('[data-stat="1"]').innerText(),/3 次作答 · 2 次通過/)
     for (const i of [0,1,2,3,4,5]) {
@@ -278,11 +357,7 @@ for (const [engine, options, name] of [
     assert.equal(await edge('14-R0').count(),1)
     const live=edge('14-R0')
     await live.scrollIntoViewIfNeeded()
-    const location=await live.evaluate(path=>{
-      const p=path.getPointAtLength(path.getTotalLength()*.44)
-      return new DOMPoint(p.x,p.y).matrixTransform(path.getScreenCTM()).toJSON()
-    })
-    const tapPoint=point=>options.hasTouch?page.touchscreen.tap(point.x,point.y):page.mouse.click(point.x,point.y)
+    const location=await wirePoint(live)
     await tapPoint(location)
     assert.equal(await live.count(),1)
     const confirm=control('confirm-wire','14-R0')
@@ -294,13 +369,7 @@ for (const [engine, options, name] of [
     const sticky=await undo.boundingBox()
     assert.ok(sticky.y>=0&&sticky.y+sticky.height<=options.viewport.height)
     if (shots) await page.screenshot({path:join(shots,name+'-wire-confirm.png')})
-    const empty=await page.locator('#practice-scroll').evaluate(scroller=>{
-      const {left,right,top,bottom}=scroller.getBoundingClientRect()
-      for (let y=Math.max(top+10,60);y<Math.min(bottom,innerHeight)-5;y+=15)
-        for (let x=left+10;x<Math.min(right,innerWidth)-5;x+=15)
-          if (document.elementFromPoint(x,y)?.matches('svg.practice')) return {x,y}
-      return null
-    })
+    const empty=await emptyCanvas()
     assert.ok(empty)
     await tapPoint(empty)
     assert.equal(await confirm.count(),0)
@@ -476,3 +545,4 @@ for (const [engine, options, name] of [
     await browser.close()
   }
 }
+if (layoutFailures.length) throw new AggregateError(layoutFailures,'Practice layout moved')

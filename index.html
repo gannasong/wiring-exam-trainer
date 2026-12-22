@@ -43,6 +43,9 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .practice .node-hit[aria-pressed="true"],.practice .node-hit:focus-visible{fill:var(--bg);stroke:var(--accent);stroke-width:3;outline:none}
 #undo-bar{position:sticky;top:0;z-index:3;display:flex;padding:4px 0;background:var(--panel)}
 #undo-bar button,#wire-confirm{min-width:44px;min-height:44px}
+.practice-zoom button{font-weight:650}
+.practice-status{--status-height:20px;height:var(--status-height);font-size:.875rem;line-height:20px;overflow:hidden}
+@media(max-width:600px){.practice-status{--status-height:40px}}
 #wire-confirm{position:fixed;z-index:4;width:44px;height:44px;padding:0;background:var(--panel);color:var(--ink);border:2px solid var(--red)}
 .pole .connected-peer{fill:none;stroke:#e34b54;stroke-width:2;stroke-dasharray:3 2;pointer-events:none}
 .pole .pole-wire.selected-wire{stroke-width:6}
@@ -591,10 +594,12 @@ function diagram(q,a,graded=null,answer=false,interactive=false) {
   const confirmWire=interactive&&exam.selectedWire?button('×','confirm-wire',exam.selectedWire,null,
     'id="wire-confirm" hidden aria-label="確認刪除 '+esc(connection(s,exam.selectedWire))+'"'):'';
   const overlay=answer&&tab==='lesson'?'<div class="buttons">'+layers.map((name,i)=>button(name,'layer',i,layer===i)).join('')+'</div>':'';
-  const zoomMenu=interactive?'<div class="buttons">'+button('全桿','zoom','full',!zoom)+
+  const status=interactive&&(exam.selectedWire?'已選連線，點 × 拆線，點空白取消。':exam.selected?
+    '已選 '+esc(s.nodes[exam.selected].name)+(peers.size?'。點紅圈拆線，點其他端點接線。':'。請點另一端接線。'):
+    '點兩個端點接線。放大後可滑動圖面。');
+  const zoomMenu=interactive?'<div class="buttons practice-zoom">'+button('全桿','zoom','full',!zoom)+
     [['高壓','high'],['變壓器','coils'],['低壓與接地','low']].map(([name,id])=>button(name,'zoom',id,zoom===id)).join('')+
-    '</div><p class="muted">放大後可在圖內滑動。選兩個端點接線。'+
-    (exam.selected?' 已選 '+esc(s.nodes[exam.selected].name)+'：點紅圈節點可拆線，點其他節點新增連線':'')+'</p>':'';
+    '</div><p class="muted practice-status">'+status+'</p>':'';
   const lengthToggle=answer?button('顯示學校裁線長度 (cm)','lengths','',Boolean(lengths)):'';
   return '<figure>'+overlay+lengthToggle+zoomMenu+'<div class="pole-scroll'+(zoom?' zoomed':'')+'"'+
     (interactive?' id="practice-scroll"':'')+'><svg viewBox="40 125 530 680" class="pole'+
