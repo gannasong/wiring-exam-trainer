@@ -1,6 +1,6 @@
 # Class B Indoor Wiring · Station 3 Trainer
 
-Practice the six Station 3 transformer wiring problems with V3 diagrams, an interactive mock exam, and per-question review statistics. The Traditional Chinese interface runs from a single HTML file.
+Practice the six Station 3 transformer wiring problems with school wiring diagrams, an interactive mock exam, and per-question review statistics. The Traditional Chinese interface runs from a single HTML file.
 
 ## Use offline
 
@@ -8,9 +8,11 @@ Double-click `index.html` to open it in your browser. No server, build, or inter
 
 Learn, Practice, and answer comparison use the same vector pole. Learn can show all wiring or isolate high voltage, secondary interconnects, LV leads, and grounding. The dashed primary delta routes on questions 3 and 6 are preset. Crossover humps mark wires that do not join.
 
+Learn shows the verified school cut lengths in centimetres by default. The length toggle also appears with the school reference after submitting ordinary practice. The school diagrams use straight yellow LV drops and a C-shared V primary in questions 1 and 2. The grader also accepts the complete B-shared V3 primary with its explicit bushing jumper and electrically equivalent secondary connections.
+
 Select two terminals to add a wire. Both endpoints accept Enter or Space. On a narrow screen, use the region buttons to enlarge the pole, then scroll within the diagram. A selected terminal stays active while you scroll or change the zoom. Remove a wire by selecting its line or its delete button in the wire list. Undo removes the most recently added editable wire, and Clear removes editable wires.
 
-Practice starts with full wiring. The high-voltage prefill switch supplies the phase and COS wiring. You still need to connect the arrester ground to the left rod and run separate tank and LV ground branches to the right rod. Switching scopes keeps your own wiring. After ordinary practice, compare the attempt with the V3 answer and revise the wiring.
+Practice starts with full wiring. The high-voltage prefill switch supplies the school's primary wiring, HV taps, and COS-to-LA jumpers. Connect the arresters to the upper right independent rod and run separate tank and LV ground branches to the lower left common rod. Switching scopes keeps your own wiring. After ordinary practice, compare the attempt with the school reference and revise the wiring.
 
 The timed drill shuffles all six problems and accepts one submission per problem. The summary reveals the question numbers and offers a new timed round for missed problems.
 

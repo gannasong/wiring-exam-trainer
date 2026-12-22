@@ -6,12 +6,12 @@ const { chromium, webkit, devices } = await import(process.env.TRAINER_PLAYWRIGH
 const url = pathToFileURL(resolve('index.html')).href
 
 const secondary = [
-  [['14-21','14-R0','11-R1','24-R2'],2,'top'],
-  [['14-21','12-R0','14-R1','11-R2','24-R3'],2,'side'],
-  [['14-21','24-31','11-34','14-R0','11-R1','31-R2'],3,'top'],
-  [['14-21','12-R0','14-R1','11-R2','24-R3'],2,'side'],
-  [['14-21','14-R0','11-R1','24-R2'],2,'top'],
-  [['14-24','24-34','14-R0','31-R1','21-R2','11-R3'],3,'side'],
+  [['14-21','21-R0','11-R1','24-R2'],2,'top'],
+  [['14-21','13-R0','11-R1','21-R2','24-R3'],2,'side'],
+  [['14-21','24-31','11-34','21-R0','11-R1','31-R2'],3,'top'],
+  [['14-21','13-R0','11-R1','21-R2','24-R3'],2,'side'],
+  [['14-21','21-R0','11-R1','24-R2'],2,'top'],
+  [['14-24','24-34','14-R0','11-R1','21-R2','31-R3'],3,'side'],
 ]
 for (const [engine, options, name] of [
   [chromium,{viewport:{width:1280,height:900}},'chromium'],
@@ -74,6 +74,39 @@ for (const [engine, options, name] of [
       })
       assert.deepEqual(violations,[], label+' rod clearance')
     }
+    const checkCanonicalDrops=async i=>{
+      const actual=await page.locator('#lesson .pole').evaluate(svg=>
+        [...svg.querySelectorAll('path.yellow')].map(path=>{
+          const key=path.dataset.wire
+          const length=path.getTotalLength()
+          const start=path.getPointAtLength(0), end=path.getPointAtLength(length)
+          const unrelated=[...svg.querySelectorAll('[data-node] circle')].filter(dot=>
+            !key.split('-').includes(dot.parentNode.dataset.node))
+          const hit=unrelated.some(dot=>{
+            const y=dot.cy.baseVal.value
+            return y>=start.y&&y<=end.y&&Math.abs(start.x-dot.cx.baseVal.value)<=dot.r.baseVal.value+1
+          })
+          return {key,x:start.x,end:end.x,hit}
+        }))
+      assert.deepEqual(actual.map(({key})=>key),secondary[i][0].filter(key=>/-R[0-3]$/.test(key)))
+      assert.equal(new Set(actual.map(({x})=>x)).size,actual.length)
+      for (const {x,end,hit} of actual) {
+        assert.equal(x,end)
+        assert.equal(hit,false)
+      }
+    }
+    const checkGroundDots=async ()=>{
+      assert.deepEqual(await page.locator('#lesson .pole').evaluate(svg=>
+        [...svg.querySelectorAll('path.earth')].flatMap(path=>{
+          const key=path.dataset.wire
+          const length=path.getTotalLength(), steps=Math.ceil(length)
+          const points=Array.from({length:steps+1},(_,i)=>path.getPointAtLength(i*length/steps))
+          const dots=[...svg.querySelectorAll('[data-node] circle')].filter(dot=>
+            !key.split('-').includes(dot.parentNode.dataset.node))
+          return dots.filter(dot=>points.some(p=>Math.hypot(p.x-dot.cx.baseVal.value,p.y-dot.cy.baseVal.value)<dot.r.baseVal.value+1))
+            .map(dot=>[key,dot.parentNode.dataset.node])
+        })),[])
+    }
     const shots=process.env.TRAINER_SHOTS
     await page.goto(url)
     assert.equal(await page.locator('#exam-title').textContent(),'盲抽練習')
@@ -92,10 +125,18 @@ for (const [engine, options, name] of [
       await assertPrompt('#lesson',i)
       const learnBase=await page.locator('#lesson .pole-base').innerHTML()
       const all=await page.locator('#lesson [data-wire]').count()
+      await checkCanonicalDrops(i)
+      await checkGroundDots()
+      const lengths=page.locator('#lesson [data-length-for]')
+      assert.equal(await lengths.count(),[9,9,5,5,5,5][i])
+      await act('lengths','','#lesson')
+      assert.equal(await lengths.count(),0)
+      await act('lengths','','#lesson')
       for (const layer of [1,2,3,4]) {
         await act('layer',layer,'#lesson')
         assert.ok(await page.locator('#lesson [data-wire]').count()<all)
         assert.equal(await page.locator('#lesson .pole-base').innerHTML(),learnBase)
+        assert.equal(await lengths.count(),layer===1?[7,7,3,4,4,3][i]:layer===4?[2,2,2,1,1,2][i]:0)
       }
       await act('layer',0,'#lesson')
       await checkRodClearance('#lesson .pole','Q'+(i+1))
@@ -104,9 +145,11 @@ for (const [engine, options, name] of [
       await page.locator('#pick').selectOption(String(i+1))
       assert.equal(await page.locator('#attempt .pole-base').innerHTML(),learnBase)
       await assertPrompt('#attempt',i)
+      assert.equal(await control('lengths').count(),0)
+      assert.equal(await page.locator('#attempt [data-length-for]').count(),0)
       assert.equal(await page.locator('#exam-title').textContent(),'試題'+'一二三四五六'[i])
       await layout()
-      const alternative=['21','13','21','13','21','34'][i]
+      const alternative=['14','12','14','12','14','34'][i]
       await nodeWire(alternative+'-R0')
       assert.equal(await edge(alternative+'-R0').count(),1)
       await checkRodClearance('#attempt .pole','Q'+(i+1)+' alternate R0')
@@ -117,7 +160,7 @@ for (const [engine, options, name] of [
       await act('zoom','high')
       assert.deepEqual(await visiblePins(['HA','LAU','CAU']),[true,true,true])
       await act('zoom','low')
-      assert.deepEqual(await visiblePins(['R0','right']),[true,true])
+      assert.deepEqual(await visiblePins(['R0','left']),[true,true])
       await act('zoom','coils')
       assert.deepEqual(await visiblePins(['11','13','12','14']),[true,true,true,true])
       await layout()
@@ -137,9 +180,9 @@ for (const [engine, options, name] of [
     await nodeWire('CAU-LAU')
     await nodeWire('14-21')
     await nodeWire('14-R0')
-    await nodeWire('G1-right')
-    await nodeWire('R0-right')
-    for (const id of ['CAU','14','right']) {
+    await nodeWire('G1-left')
+    await nodeWire('R0-left')
+    for (const id of ['CAU','14','left']) {
       assert.equal(await page.locator('#attempt [data-node="'+id+'"] [data-degree]').textContent(),'2')
     }
     await press(pin('14'))
@@ -167,9 +210,9 @@ for (const [engine, options, name] of [
     if (options.hasTouch) await page.touchscreen.tap(location.x,location.y)
     else await page.mouse.click(location.x,location.y)
     assert.equal(await live.count(),0)
-    assert.equal(await edge('R0-right').count(),1)
+    assert.equal(await edge('R0-left').count(),1)
     await act('undo')
-    assert.equal(await edge('R0-right').count(),0)
+    assert.equal(await edge('R0-left').count(),0)
     await nodeWire('G1-R0')
     await act('prefill')
     await act('prefill')
@@ -180,9 +223,12 @@ for (const [engine, options, name] of [
     assert.match(await page.locator('#result').innerText(),/不允許：T1 外殼 ↔ N 被接地/)
     await act('compare')
     assert.ok(await page.locator('#answer .pole').isVisible())
-    assert.equal(await page.locator('#answer [data-wire="G2-right"]').count(),1)
+    assert.equal(await page.locator('#answer [data-wire="G1-left"]').count(),1)
     assert.match(await page.locator('#answer figcaption').innerText(),/線對線 220V/)
     assert.equal(await page.locator('#answer [data-wire="12-13"].jumper').count(),1)
+    assert.equal(await page.locator('#answer [data-length-for]').count(),0)
+    await act('lengths','','#answer')
+    assert.equal(await page.locator('#answer [data-length-for="P12-P21"]').textContent(),'60')
     await page.locator('#pick').selectOption('3')
     await nodeWire('14-21')
     await act('clear')
@@ -195,12 +241,13 @@ for (const [engine, options, name] of [
       assert.ok(i>=0)
       return i
     }
-    async function solve(i) {
+    async function solve(i,classic=false) {
       const [links,tanks,groove]=secondary[i]
       const la=[3,4].includes(i)?['LAD-LCD']:['LAD-LBD','LBD-LCD']
-      if (i%2===0) {
+      if (i%2===0||classic) {
         const phases=[3,4].includes(i)?['A','C']:['A','B','C']
-        const feeds=i===2?[]:i===4?['CAD-P11','CCD-P21']:['CAD-P11','CBD-P12','CBD-P21','CCD-P22']
+        const feeds=i===2?[]:i===4?['CAD-P11','CCD-P21']:classic?
+          ['CAD-P11','CBD-P12','P12-P21','CCD-P22']:['CAD-P11','P12-P21','CCD-P21','CBD-P22']
         for (const key of [...phases.flatMap(p=>['H'+p+'-C'+p+'U','C'+p+'U-L'+p+'U']),...feeds]) {
           await nodeWire(key)
         }
@@ -208,10 +255,42 @@ for (const [engine, options, name] of [
         await act('prefill')
       }
       await act('short-all')
-      for (const key of [...links,'G1-G2',...(tanks===3?['G2-G3']:[]),'G1-right','R0-right',
-        ...la,'LAD-left']) await nodeWire(key)
+      for (const key of [...links,'G1-G2',...(tanks===3?['G2-G3']:[]),'G1-left','R0-left',
+        ...la,'LAD-right']) await nodeWire(key)
       await act('groove',groove)
     }
+    await page.locator('#pick').selectOption('2')
+    await solve(1,true)
+    for (const key of ['13-R0','21-R2','G1-left','R0-left','LAD-right']) assert.equal(await edge(key).count(),1)
+    await act('submit')
+    assert.match(await page.locator('#result h2').textContent(),/全數通過/)
+    assert.match(await page.locator('#result').innerText(),/電氣正確！學校範本是共用 C 相（COS2→T2右、COS3→T2左）/)
+    await tab('lesson')
+    await act('lesson',2,'#lesson')
+    const colors=()=>page.locator('#lesson .pole').evaluate(svg=>{
+      const selectors=['.tap','.orange','.yellow','.red','.purple','.earth']
+      const background=getComputedStyle(svg).getPropertyValue('--panel').trim()
+      return [background,...selectors.map(selector=>getComputedStyle(svg.querySelector(selector)).stroke)]
+    })
+    const luminance=channels=>channels.reduce((sum,value,i)=>{
+      const s=value/255
+      return sum+[.2126,.7152,.0722][i]*(s<=.04045?s/12.92:((s+.055)/1.055)**2.4)
+    },0)
+    const checkContrast=async background=>{
+      const [, ...wires]=await colors()
+      const bg=luminance(background)
+      for (const wire of wires) {
+        const ink=luminance(wire.match(/\d+/g).map(Number))
+        assert.ok((Math.max(bg,ink)+.05)/(Math.min(bg,ink)+.05)>=3,wire)
+      }
+    }
+    assert.deepEqual(await colors(),['#fff','rgb(41, 125, 168)','rgb(183, 76, 19)','rgb(134, 99, 0)','rgb(181, 43, 54)','rgb(104, 69, 152)','rgb(8, 119, 78)'])
+    await checkContrast([255,255,255])
+    await press(page.locator('#theme'))
+    assert.deepEqual(await colors(),['#172731','rgb(124, 207, 255)','rgb(255, 150, 93)','rgb(244, 213, 85)','rgb(255, 136, 145)','rgb(212, 179, 255)','rgb(117, 223, 169)'])
+    await checkContrast([23,39,49])
+    if (shots) await page.locator('#lesson .pole').screenshot({path:join(shots,name+'-q2-dark.png')})
+    await tab('exam')
     await act('blitz')
     const seen=new Set()
     for (let round=0;round<6;round++) {
@@ -220,6 +299,7 @@ for (const [engine, options, name] of [
       await assertPrompt('#attempt',i)
       assert.equal(await page.locator('#exam-title').textContent(),'計時練習')
       assert.doesNotMatch(await page.locator('#attempt figcaption').innerText(),/110V|190V|220V|380V/)
+      assert.equal(await control('lengths').count(),0)
       if (round!==0) await solve(i)
       await act('submit')
       assert.match(await page.locator('#result h2').textContent(),round===0?/未通過/:/全數通過/)
@@ -234,6 +314,7 @@ for (const [engine, options, name] of [
     await context.setOffline(false)
     await page.reload()
     await context.setOffline(true)
+    assert.equal(await page.locator('html').getAttribute('data-theme'),'dark')
     await tab('mastery')
     assert.equal(await page.locator('#mastery [data-stat]').count(),6)
     assert.ok((await page.locator('#mastery [data-stat] progress').evaluateAll(items=>items.some(p=>p.value>0))))

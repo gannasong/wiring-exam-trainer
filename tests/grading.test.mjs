@@ -14,7 +14,7 @@ const rows = [
   ['delta', ['14-24','24-34'], ['14','31','21','11'], 'side'],
 ]
 for (const [i, [primary, links, lv, groove]] of rows.entries()) {
-  const a = {primary, bTie:primary==='vv'?'shared':'', links, lv, groove, shorts: primary === 'delta' ? [true,true,true] : [true,true], tank:'right', system:'right', la:'left'}
+  const a = {primary, bTie:primary==='vv'?'shared':'', links, lv, groove, shorts: primary === 'delta' ? [true,true,true] : [true,true], tank:'left', system:'left', la:'right'}
   const q = i + 1
   test(`Q${q} V3`, () => assert.ok(grade(q,a).every(x => x.ok)))
   if ([1,2].includes(q)) {
@@ -25,7 +25,7 @@ for (const [i, [primary, links, lv, groove]] of rows.entries()) {
   }
   const failures = {
     primary: {primary:''}, links: {links:[]}, lv: {lv:lv.map(()=>lv[0])},
-    tank:{tank:'left'}, system:{system:'left'}, la:{la:'right'}, groove:{groove:groove === 'top' ? 'side' : 'top'},
+    tank:{tank:'right'}, system:{system:'right'}, la:{la:'left'}, groove:{groove:groove === 'top' ? 'side' : 'top'},
   }
   for (const [key, patch] of Object.entries(failures)) {
     test(`Q${q} rejects ${key}`, () => assert.equal(grade(q,{...a,...patch}).find(x => x.key === key).ok,false))
@@ -74,7 +74,7 @@ for (const [i, [primary, links, lv, groove]] of rows.entries()) {
     const [links,lv] = alternatives[i]
     assert.ok(grade(q,{...a,links,lv}).every(x=>x.ok))
   })
-  if (q !== 3 && q !== 6) {
+  if (q === 1 || q === 5) {
     test(`Q${q} row order is strict`, () => {
       const [n,b,c,...rest] = lv
       assert.equal(grade(q,{...a,lv:[n,c,b,...rest]}).find(x=>x.key==='lv').ok,false)
@@ -86,7 +86,7 @@ const permutations = ([first,...rest]) => first === undefined ? [[]] : [
   ...permutations(rest).map(p=>[first,...p]),
   ...rest.flatMap((entry,i)=>permutations([first,...rest.filter((_,j)=>i!==j)]).map(p=>[entry,...p])),
 ]
-const delta = {primary:'delta',shorts:[true,true,true],tank:'right',system:'right',la:'left'}
+const delta = {primary:'delta',shorts:[true,true,true],tank:'left',system:'left',la:'right'}
 test('Q3 accepts all 48 corner endpoint and ordering combinations', () => {
   const corners=[['14','21'],['11','34'],['24','31']]
   for (let mask=0;mask<8;mask++) {
@@ -112,23 +112,35 @@ test('Q6 rejects the full X4 triangle before mapping neutral', () => {
 })
 
 const graph = runInNewContext(html.match(/<script id="domain">([\s\S]*?)<\/script>/)[1] + '\n({gradeGraph,scenes})')
+test('Q2 school scene uses the C-shared primary, independent right rod and direct drops',()=>{
+  const s=graph.scenes[1]
+  for (const edge of ['CAD-P11','P12-P21','CCD-P21','CBD-P22','LAD-right','G1-left','R0-left']) {
+    assert.ok(s.solution.includes(edge),edge)
+  }
+  assert.equal(s.nodes.left.x,291)
+  assert.equal(s.nodes.right.x,306)
+  for (const [i,pin] of ['13','11','21','24'].entries()) assert.equal(s.nodes['R'+i].x,s.nodes[pin].x)
+})
+const classicEdges=['CAD-P11','CBD-P12','P12-P21','CCD-P22']
+const classicNote='電氣正確！學校範本是共用 C 相（COS2→T2右、COS3→T2左）'
+const schoolPins = [['21','11','24'],['13','11','21','24'],['21','11','31'],['13','11','21','24'],['21','11','24'],['14','11','21','31']]
 const equipment = ['ABC','ABC','ABC','AC','AC','ABC']
-for (const [i, [,links,lv,groove]] of rows.entries()) {
+for (const [i, [,links,,groove]] of rows.entries()) {
   const phases = [...equipment[i]]
   const tanks = phases.length === 3 && [2,5].includes(i) ? 3 : 2
   const high = phases.flatMap(p=>['H'+p+'-C'+p+'U','C'+p+'U-L'+p+'U'])
   const feeds = tanks===3 ? [] : phases.length===2 ?
-    ['CA D-P11','CC D-P21'] : ['CA D-P11','CB D-P12','CB D-P21','CC D-P22']
+    ['CA D-P11','CC D-P21'] : ['CA D-P11','P12-P21','CC D-P21','CB D-P22']
   const prefill = [...high,...feeds.map(s=>s.replace(' ',''))]
-  const low = [...links,...lv.map((p,j)=>p+'-R'+j),'12-13','22-23',...(tanks===3?['32-33']:[]),
-    'G1-G2','G1-right','R0-right',...(tanks===3?['G2-G3']:[]),
-    ...phases.slice(1).map((p,j)=>'L'+phases[j]+'D-L'+p+'D'),'LA D-left'.replace(' ','')]
+  const low = [...links,...schoolPins[i].map((p,j)=>p+'-R'+j),'12-13','22-23',...(tanks===3?['32-33']:[]),
+    'G1-G2','G1-left','R0-left',...(tanks===3?['G2-G3']:[]),
+    ...phases.slice(1).map((p,j)=>'L'+phases[j]+'D-L'+p+'D'),'LA D-right'.replace(' ','')]
   for (const scoped of [false,true]) {
     const state = {edges:scoped?low:[...prefill,...low],groove,prefill:scoped}
     test('Q'+(i+1)+' literal graph '+(scoped?'prefill':'full'),()=>{
       assert.deepEqual(Array.from(graph.gradeGraph(i+1,state).filter(x=>!x.ok)),[])
     })
-    for (const extra of ['G1-R0','R0-left','14-R1','G1-right','bogus-R0']) {
+    for (const extra of ['G1-R0','R0-right','14-R1','G1-left','bogus-R0']) {
       test('Q'+(i+1)+' rejects graph '+extra+' (scope '+scoped+')',()=>{
         assert.ok(graph.gradeGraph(i+1,{...state,edges:[...state.edges,extra]}).some(x=>!x.ok && x.hint))
       })
@@ -138,9 +150,68 @@ for (const [i, [,links,lv,groove]] of rows.entries()) {
 
 const solution = i => [...graph.scenes[i].solution]
 const verifyGraph = (i, edges) => graph.gradeGraph(i+1,{edges,groove:rows[i][3]})
+for (const i of [0,1]) {
+  test('Q'+(i+1)+' requires a complete C-shared or B-shared topology',()=>{
+    const school=solution(i)
+    const common=school.filter(key=>!['CAD-P11','P12-P21','CCD-P21','CBD-P22'].includes(key))
+    const classic=[...common,...classicEdges]
+    const correct=verifyGraph(i,classic)
+    assert.ok(correct.every(result=>result.ok))
+    assert.ok(correct.some(result=>result.hint===classicNote))
+    for (const edges of [
+      classic.filter(key=>key!=='P12-P21'),
+      classic.filter(key=>key!=='CAU-HA'),
+      [...classic,'CBD-P12'],
+      [...classic,'CCD-P21'],
+      [...classic,'G1-P11'],
+      school.map(key=>key==='CBD-P22'?'CBD-P12':key),
+      school.map(key=>key==='P12-P21'?'P11-P21':key),
+    ]) {
+      const result=verifyGraph(i,edges)
+      assert.ok(result.some(item=>!item.ok))
+      assert.ok(result.every(item=>item.hint!==classicNote))
+    }
+    assert.ok(graph.gradeGraph(i+1,{edges:classicEdges,prefill:true,groove:rows[i][3]}).some(item=>item.key==='primary'&&!item.ok))
+  })
+}
+for (const i of [1,3]) {
+  test('Q'+(i+1)+' accepts each distinct lighting phase in either row with both tap aliases',()=>{
+    for (const neutral of ['12','13']) {
+      for (const tied of ['14','21']) {
+        for (const pair of [['11',tied],[tied,'11']]) {
+          const base=solution(i).filter(key=>!/-R[012]$/.test(key))
+          const edges=[...base,neutral+'-R0',pair[0]+'-R1',pair[1]+'-R2']
+          assert.ok(verifyGraph(i,edges).every(item=>item.ok))
+          assert.ok(verifyGraph(i,edges.filter(key=>key!=='12-13')).some(item=>item.key==='lv'&&!item.ok))
+        }
+      }
+    }
+    const duplicatePhase=solution(i).map(key=>key==='11-R1'?'14-R1':key)
+    assert.ok(verifyGraph(i,duplicatePhase).some(item=>item.key==='lv'&&!item.ok))
+  })
+}
+test('only verified school edges have cut lengths, and every bus dot is under its school pin',()=>{
+  for (const [i,s] of graph.scenes.entries()) {
+    const two=[3,4].includes(i)
+    const expected={'CAU-HA':170,'CCU-HC':100,...(two?{'LAD-LCD':180}:{'CBU-HB':80,'LAD-LBD':160,'LBD-LCD':70}),
+      ...(two?{'CAD-P11':120,'CCD-P21':120}:i<2?{'CAD-P11':90,'P12-P21':60,'CCD-P21':120,'CBD-P22':80}:{})}
+    assert.deepEqual({...s.lengths},expected)
+    for (const [row,pin] of schoolPins[i].entries()) {
+      assert.equal(s.nodes['R'+row].x,s.nodes[pin].x)
+      assert.ok(s.solution.includes(pin+'-R'+row))
+    }
+  }
+})
+test('Q3 accepts alternate tank and LA branch endpoints while retaining the separate LV branch',()=>{
+  const changes={'G1-G2':'G1-G3','G1-left':'G3-left','LAD-LBD':'LAD-LCD','LAD-right':'LCD-right'}
+  const alternate=solution(2).map(key=>changes[key]??key)
+  assert.ok(verifyGraph(2,alternate).every(item=>item.ok))
+  assert.ok(verifyGraph(2,alternate.filter(key=>key!=='R0-left')).some(item=>item.key==='system'&&!item.ok))
+  assert.ok(verifyGraph(2,[...alternate,'G2-left']).some(item=>item.key==='tank'&&!item.ok))
+})
 for (const [i, from, to] of [
-  [0,'14-R0','21-R0'],[4,'14-R0','21-R0'],[2,'14-R0','21-R0'],
-  [5,'24-34','14-34'],[1,'12-R0','13-R0'],[3,'12-R0','13-R0'],
+  [0,'21-R0','14-R0'],[4,'21-R0','14-R0'],[2,'21-R0','14-R0'],
+  [5,'24-34','14-34'],[1,'13-R0','12-R0'],[3,'13-R0','12-R0'],
 ]) {
   test('Q'+(i+1)+' accepts physical equivalent '+to,()=>{
     assert.ok(verifyGraph(i,solution(i).map(key=>key===from?to:key)).every(x=>x.ok))
@@ -148,11 +219,11 @@ for (const [i, from, to] of [
 }
 for (const [i, remove, extra, message] of [
   [0,'H'+'A-CAU','CAU-HB','A 相 COS 上端'],
-  [0,'CBD-P21','','B 相 COS 下端'],
-  [1,'14-R1','24-R1','190V'],[3,'14-R1','24-R1','190V'],
+  [0,'CBD-P22','','B 相 COS 下端'],
+  [1,'11-R1','24-R1','190V'],[3,'21-R2','24-R2','190V'],
   [0,'12-13','','X3 與 X2'],
-  [0,'G1-right','G1-R0','T1 外殼'],
-  [0,'LAD-left','LAD-right','A 相 LA 下端'],
+  [0,'G1-left','G1-R0','T1 外殼'],
+  [0,'LAD-right','LAD-left','A 相 LA 下端'],
   [2,'','P11-P32','重複接線'],
   [5,'','14-34','T1 X4'],[4,'','HBU-R1','端點無效'],
 ]) {
@@ -173,14 +244,14 @@ test('Q5 matches Q4 equipment coordinates and omits the B loop and devices',()=>
   for (const id of ['HB','CBU','CBD','LBU','LBD','R3']) assert.equal(graph.scenes[4].nodes[id],undefined)
 })
 
-test('The two pipe terminals follow the source top heights and V3 uses the rightmost tank branch',()=>{
-  const tops=[[426,519],[426,519],[340,541],[340,535],[340,535],[340,541]]
+test('The two pipe terminals follow the source top heights and the school model uses separate left branches',()=>{
+  const tops=[[426,519],[426,519],[340,541],[340,535],[426,535],[340,541]]
   for (const [i,s] of graph.scenes.entries()) {
-    assert.equal(s.nodes.left.y,tops[i][0])
-    assert.equal(s.nodes.right.y,tops[i][1])
+    assert.equal(s.nodes.right.y,tops[i][0])
+    assert.equal(s.nodes.left.y,tops[i][1])
     assert.ok(s.nodes.left.x<s.nodes.right.x)
-    assert.ok(s.solution.includes('G'+s.tanks.length+'-right'))
-    assert.ok(s.solution.includes('R0-right'))
+    assert.ok(s.solution.includes('G1-left'))
+    assert.ok(s.solution.includes('R0-left'))
     assert.ok(verifyGraph(i,solution(i)).every(x=>x.ok))
   }
 })
