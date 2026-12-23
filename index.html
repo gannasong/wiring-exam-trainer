@@ -4,10 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>第三站｜變壓器結線練習</title>
+<script>
+try {
+  const theme=localStorage.getItem('station3-theme');
+  if (theme==='light'||theme==='dark') document.documentElement.dataset.theme=theme;
+} catch {}
+</script>
 <style>
-:root{color-scheme:light dark;--bg:#edf2f4;--panel:#fff;--ink:#142630;--muted:#475e6a;--edge:#c3d1d8;--accent:#006b63;--active:#fff;--red:#b52b36;--green:#08774e;--amber:#865607;--purple:#684598}
-@media(prefers-color-scheme:dark){:root:not([data-theme]){color-scheme:dark;--bg:#101c24;--panel:#172731;--ink:#eaf2f5;--muted:#adbec7;--edge:#405563;--accent:#78ddc7;--active:#10251f;--red:#ff8891;--green:#75dfa9;--amber:#ffc868;--purple:#d4b3ff}}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#101c24;--panel:#172731;--ink:#eaf2f5;--muted:#adbec7;--edge:#405563;--accent:#78ddc7;--active:#10251f;--red:#ff8891;--green:#75dfa9;--amber:#ffc868;--purple:#d4b3ff}
+:root{color-scheme:light;--bg:#f4f3ef;--panel:#fdfcf8;--ink:#252724;--muted:#565b54;--edge:#c8c9bf;--accent:#303a35;--active:#fff;--red:#a82834;--green:#08734a;--amber:#865607;--purple:#684598}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#202220;--panel:#2a2d29;--ink:#f0f0e9;--muted:#b9bfb7;--edge:#545c53;--accent:#d3ded3;--active:#222823;--red:#ff8891;--green:#75dfa9;--amber:#ffc868;--purple:#d4b3ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
 header{background:var(--panel);border-bottom:1px solid var(--edge)}
 .wrap{width:min(1176px,100%);margin:auto;padding:12px 16px}
@@ -70,7 +75,6 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .pole .degree{fill:var(--accent);font-size:8px}.pole .pole-wire{fill:none;stroke-width:1.9;pointer-events:none}
 .pole .red{stroke:var(--red)}.pole .rose{stroke:var(--rose,#a51b70)}.pole .earth{stroke:var(--green)}
 .pole .purple,.legend-purple{--wire-color:var(--purple)}
-@media(prefers-color-scheme:dark){:root:not([data-theme]){--rose:#ff82cb;--tap:#7ccfff;--primary:#ff965d;--drop:#f4d555;--fixed:#dce4e9}}
 :root[data-theme="dark"]{--rose:#ff82cb;--tap:#7ccfff;--primary:#ff965d;--drop:#f4d555;--fixed:#dce4e9}
 .pole .tap,.legend-tap{--wire-color:var(--tap,#297da8)}
 .pole .orange,.legend-orange{--wire-color:var(--primary,#b74c13)}
@@ -90,22 +94,74 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .legend-red{color:var(--red)}.legend-rose{color:var(--rose,#a51b70)}
 .wire-list{margin:8px 0;padding-left:22px;font-size:.9375rem}.wire-list li{padding:6px 0;border-top:1px solid var(--edge)}.wire-list button{margin-left:12px}
 .prompt li+li{margin-top:.25rem}.prompt ol{margin:0;padding-left:20px}
+/* The sheet stays the same size while wiring, selecting and grading. */
+.wrap{width:min(1184px,100%);padding:10px 12px}
+.top-bar,.session-tools,.question-strip,#questions,.bench-strip,.sheet-caption{display:flex;align-items:center;gap:6px}
+.top-bar{gap:16px}
+.top-bar h1{margin-right:auto;font-size:1.2rem;white-space:nowrap}
+.top-bar nav{margin:0;flex-wrap:nowrap;gap:4px}
+#questions button{font-variant-numeric:tabular-nums;padding-inline:4px}
+.session-tools [data-action="blitz"]{width:88px}
+#blitz-clock{width:76px;flex:none;font-size:.75rem;text-align:center;white-space:nowrap}
+.clock-idle{visibility:hidden}
+button,select,.panel,.pole-scroll,svg{border-radius:2px}
+button[aria-pressed="true"],.action{font-weight:inherit}
+#attempt:focus{outline:none}
+#attempt>.prompt{margin:6px auto;max-width:72ch}
+.sheet-caption{justify-content:center;min-height:44px;font-size:.875rem;gap:10px}
+.sheet-caption p{margin:0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#practice-prompt-toggle{flex:none;font-size:.8125rem}
+#attempt figure{margin:0 auto;max-width:500px}
+#attempt svg{aspect-ratio:530/680}
+#attempt .pole-scroll{scrollbar-width:none}
+#attempt .zoomed{height:calc(min(100vw - 24px, 500px) * 680 / 530);max-height:none}
+#attempt .zoomed svg{aspect-ratio:auto}
+.practice-zoom{flex-wrap:nowrap;gap:4px}
+.practice-zoom button{font-weight:400}
+.practice-status{height:20px;margin:0;white-space:nowrap;text-overflow:ellipsis}
+.bench-strip{justify-content:center;margin:6px 0;flex-wrap:nowrap}
+#undo-bar{position:static;display:contents}
+.bench-strip button{white-space:nowrap;font-size:.875rem}
+.bench-strip .action{width:72px}
+.bench-secondary{text-align:center;font-size:.875rem}
+.bench-secondary summary{cursor:pointer}
+summary{cursor:pointer;padding:10px 0;min-height:44px}
+.bench-secondary .buttons{justify-content:center}
+.bench-secondary .wire-list{text-align:left;max-width:520px;margin-inline:auto}
+.key-hint{text-align:center;font-size:.75rem;color:var(--muted);margin:4px 0}
+#result:empty{display:none}
+#lesson figure{max-width:520px}
+@media(max-width:760px){
+  .top-bar{flex-wrap:wrap;gap:4px 8px}
+  .top-bar h1{order:0;font-size:1rem}
+  .top-bar nav{order:1}
+  .session-tools{order:2}
+  .question-strip{order:3;width:100%;justify-content:center;flex-wrap:wrap;gap:4px}
+  #questions{justify-content:center;gap:4px}
+  .sheet-caption{justify-content:space-between}
+  .bench-strip{gap:4px}
+  .bench-strip button{padding-inline:6px;font-size:.8125rem}
+  .key-hint{display:none}
+}
 </style>
 </head>
 <body>
-<header><div class="wrap">
-  <div class="brand"><div><small>室內配線乙級</small><h1>變壓器結線練習</h1></div><button id="theme" data-action="theme">切換深色</button></div>
-  <div class="stations"><strong aria-current="page">第三站（變壓器結線 1–6 題）</strong><span>第一站（規劃中）</span><span>第二站（規劃中）</span></div>
+<header><div class="wrap top-bar">
+  <h1>變壓器結線</h1>
+  <nav aria-label="練習功能">
+    <button data-action="tab" data-value="exam">練習</button>
+    <button data-action="tab" data-value="lesson">參考</button>
+  </nav>
+  <div class="question-strip"><div id="questions" aria-label="選擇試題"></div>
+    <span id="blitz-clock" class="clock-idle" aria-label="計時進度"></span></div>
+  <div class="session-tools">
+    <button data-action="blitz" aria-pressed="false">計時</button>
+    <button id="theme" data-action="theme" aria-label="切換深色">☾</button>
+  </div>
 </div></header>
 <main class="wrap">
-<nav aria-label="練習功能">
-  <button data-action="tab" data-value="lesson">看題推線圖解</button>
-  <button data-action="tab" data-value="exam">動手接線模擬考</button>
-  <button data-action="tab" data-value="mastery">持續複習與熟練度</button>
-</nav>
 <section id="lesson" hidden></section>
 <section id="exam"></section>
-<section id="mastery" hidden></section>
 </main>
 <script id="domain">
 'use strict';
@@ -374,8 +430,6 @@ const esc = value => String(value).replace(/[&<>"']/g,char => ({'&':'&amp;','<':
 const button = (label,action,value='',pressed=null,extra='') =>
   '<button data-action="'+action+'" data-value="'+esc(value)+'"'+
   (pressed === null ? '' : ' aria-pressed="'+pressed+'"')+' '+extra+'>'+esc(label)+'</button>';
-const select = (id,label,options,value) => '<label>'+label+'<select id="'+id+'">'+
-  options.map(([key,name])=>'<option value="'+key+'"'+(key===value?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>';
 const title = q => '試題'+q.name;
 const groundLabels = {la:'避雷器接地',tank:'外殼接地',system:'低壓系統接地'};
 const grooveLabels = {top:'頂溝紮線',side:'邊溝紮線'};
@@ -591,7 +645,7 @@ const layers=['全部顯示','1. 一次側高壓','2. 二次側互連','3. 低�
 function diagram(q,a,graded=null,answer=false,interactive=false) {
   const s=sceneFor(q), edges=answer?s.solution:shownEdges(s,a);
   const layer=answer&&tab==='lesson'?lessonLayer:0;
-  const lengths=answer&&(tab==='lesson'?lessonLengths:exam.lengths);
+  const lengths=answer&&lessonLengths;
   const zoom=interactive&&exam.zoom;
   const peers=new Set(interactive&&exam.selected?editableEdges(s,a).flatMap(key=>{
     const [first,second]=key.split('-');
@@ -605,7 +659,7 @@ function diagram(q,a,graded=null,answer=false,interactive=false) {
     '點兩個端點接線。放大後可滑動圖面。');
   const zoomMenu=interactive?'<div class="buttons practice-zoom">'+button('全桿','zoom','full',!zoom)+
     [['高壓','high'],['變壓器','coils'],['低壓與接地','low']].map(([name,id])=>button(name,'zoom',id,zoom===id)).join('')+
-    '</div><p class="muted practice-status">'+status+'</p>':'';
+    '</div><p class="muted practice-status" role="status">'+(blitz&&exam.result?'本題已交卷。':status)+'</p>':'';
   const lengthToggle=answer?button('顯示學校裁線長度 (cm)','lengths','',Boolean(lengths)):'';
   return '<figure>'+overlay+lengthToggle+zoomMenu+'<div class="pole-scroll'+(zoom?' zoomed':'')+'"'+
     (interactive?' id="practice-scroll"':'')+'><svg viewBox="40 125 530 680" class="pole'+
@@ -614,13 +668,13 @@ function diagram(q,a,graded=null,answer=false,interactive=false) {
     s.coils.map(({x,y},i)=>label(x+45,y+(q.primary==='delta'?42:37),'T'+(i+1),'text-anchor="middle" class="pole-label tank-name"')).join('')+
     Object.values(s.nodes).map(n=>poleNode(n,interactive,zoom,[...edges,...s.fixed.map(([key])=>key)],peers)).join('')+
     (lengths?cutLabels(s,layer):'')+
-    '</svg></div>'+confirmWire+'<figcaption class="legend"><b class="legend-tap">淺藍：高壓引線</b> · <b class="legend-rose">━ 玫紅：COS 跳接 LA</b> · '+
+    '</svg></div>'+confirmWire+(answer?'<figcaption class="legend"><b class="legend-tap">淺藍：高壓引線</b> · <b class="legend-rose">━ 玫紅：COS 跳接 LA</b> · '+
     '<b class="legend-orange">橘：一次側</b> · <b class="legend-red">紅：二次側互連、外殼串接</b> · '+
     '<b class="legend-yellow">黃：低壓引接</b> · <b class="legend-purple">紫：LA 下端串接</b> · '+
     '<b class="good">綠：地棒支線</b> · 橘色方塊：C 型套管'+
     (q.primary==='delta'?' · 深色虛線：一次側預配 Δ':'')+
     ' · 紅色點線：X3–X2 已短接<br>引線跨過橫列時，只有端點的接點與套管相接。'+
-    (answer||graded?'<br>'+voltageCaption(q):'')+'</figcaption></figure>';
+    (answer||graded?'<br>'+voltageCaption(q):'')+'</figcaption>':'')+'</figure>';
 }
 let storageAvailable=true;
 const storageKey='station3-mastery-v1';
@@ -651,15 +705,20 @@ function loadStats() {
   } catch { return questions.map(emptyStat); }
 }
 let stats=loadStats();
-let tab='exam', lesson=1, exam, blitz=null;
+const bestKey='station3-blitz-best-v1';
+const persistedBest=Number(readStorage(bestKey));
+let bestTime=validNumber(persistedBest)&&persistedBest>0?persistedBest:null;
+let tab='exam', exam, blitz=null, promptOpen=false, toolsOpen=false, resultOpen=false;
 function randomQuestion(exclude=0) {
   const pool=questions.map((_,i)=>i+1).filter(i=>i!==exclude);
   return pool[Math.floor(Math.random()*pool.length)];
 }
 function start(number,mode) {
   if (mode!=='blitz') blitz=null;
+  promptOpen=false;
+  resultOpen=false;
   exam={number,mode,revealed:mode==='specific'||mode==='sequence',selected:null,selectedWire:null,history:[],wrong:new Set(),zoom:false,
-    result:null,compare:false,seen:new Set(),started:performance.now(),
+    result:null,seen:new Set(),started:performance.now(),
     attempt:{edges:[],prefill:false,groove:''}};
 }
 function startBlitz(numbers) {
@@ -676,14 +735,15 @@ function nextBlitz() {
   blitz={...blitz,cursor:blitz.cursor+1};
   start(blitz.queue[blitz.cursor],'blitz');
 }
-function elapsed() {
-  const seconds=Math.floor(((blitz.finished??performance.now())-blitz.started)/1000);
+function formatTime(ms) {
+  const seconds=Math.floor(ms/1000);
   const pad=n=>String(n).padStart(2,'0');
   return pad(Math.floor(seconds/60))+':'+pad(seconds%60);
 }
+const elapsed=()=>formatTime((blitz.finished??performance.now())-blitz.started);
 setInterval(()=>{
   const clock=$('#blitz-clock');
-  if (clock && blitz?.finished===null) clock.textContent=elapsed();
+  if (clock && blitz?.finished===null) clock.textContent=blitz.outcomes.length+'/'+blitz.queue.length+' · '+elapsed();
 },100);
 
 function fireWeak() {
@@ -731,12 +791,12 @@ const examText = [
     "銅線軸型礙子終端紮線。"
   ]
 ]
-function prompt(q) {
-  return '<div class="prompt"><p>（檢定時間：九十分鐘）</p><ol>'+
+function prompt(q,hidden=false) {
+  return '<div class="prompt"'+(hidden?' hidden':'')+'><p>（檢定時間：九十分鐘）</p><ol>'+
     examText[questions.indexOf(q)].map(row=>'<li>'+esc(row)+'</li>').join('')+'</ol></div>';
 }
 function renderLesson() {
-  const q=questions[lesson-1], a=canonical(q);
+  const q=questions[exam.number-1], a=canonical(q);
   const panels='<div class="panel"><h2>'+title(q)+'</h2>'+prompt(q)+diagram(q,a,null,true)+'</div>'+
     '<div class="panel"><h2>三步推線</h2><ol class="flow">'+
     '<li><strong>一次側</strong><br>'+primaryConfigs[q.primary].label+'。'+
@@ -749,21 +809,18 @@ function renderLesson() {
     '<li>（八）外殼串接與最上列被接地線各拉一支線到左側下方共用地棒。外殼不可透過低壓線接地。</li>'+
     '<li>（九）C 型套管要確實壓接，單一套管不可同時壓接三條線。</li></ul>'+
     '<p class="muted">LA 下端串到右側上方獨立地棒。活線夾方向與實體壓接需在實作時確認。</p></div>';
-  $('#lesson').innerHTML='<div class="panel buttons" aria-label="選圖解題目">'+
-    questions.map((item,i)=>button(title(item),'lesson',i+1,lesson===i+1)).join('')+
-    '</div><div class="split">'+panels+'</div><div class="panel"><h2>四種二次側配置</h2>'+
-    '<table class="table"><thead><tr><th>試題</th><th>低壓線（上 → 下）</th><th>紮線</th></tr></thead><tbody>'+
-    [[0,'一、五'],[1,'二、四'],[2,'三'],[5,'六']].map(([i,name])=>{
-      const item=questions[i];
-      return '<tr><th scope="row">'+name+'</th><td>'+rowsFor(item).map((row,j)=>row+' '+terminal(item.lv[j])).join(' · ')+
-        '</td><td>'+grooveLabels[item.groove]+'</td></tr>';
-    }).join('')+'</tbody></table><p class="muted">快速檢查：奇數題三線用頂溝紮線，偶數題四線用邊溝紮線。</p></div>';
+  const cutRows=Object.entries(sceneFor(q).lengths).map(([edge,cm])=>
+    '<tr><th scope="row">'+esc(connection(sceneFor(q),edge))+'</th><td>'+cm+'</td></tr>').join('');
+  $('#lesson').innerHTML='<div class="split">'+panels+'</div>'+
+    '<section class="panel"><h2>裁線長度</h2><table class="table"><thead><tr><th>接線</th><th>公分</th></tr></thead>'+
+    '<tbody>'+cutRows+'</tbody></table></section><section id="mastery"></section>';
+  renderMastery();
 }
 function signature(a) {
   return JSON.stringify([shownEdges(scenes[exam.number-1],a).sort(),a.groove]);
 }
 function edit(patch) {
-  exam={...exam,attempt:{...exam.attempt,...patch},result:null,compare:false,wrong:new Set(),selectedWire:null};
+  exam={...exam,attempt:{...exam.attempt,...patch},result:null,wrong:new Set(),selectedWire:null};
 }
 function submit() {
   const signatureNow=signature(exam.attempt);
@@ -781,24 +838,24 @@ function submit() {
   if (blitz) {
     const outcomes=[...blitz.outcomes,{number:exam.number,pass}];
     blitz={...blitz,outcomes,finished:outcomes.length===blitz.queue.length?performance.now():null};
+    if (blitz.finished!==null&&outcomes.length===questions.length&&outcomes.every(item=>item.pass)) {
+      const duration=Math.max(1,Math.round(blitz.finished-blitz.started));
+      if (bestTime===null||duration<bestTime) {
+        bestTime=duration;
+        writeStorage(bestKey,String(duration));
+      }
+    }
   }
-  exam={...exam,result,wrong,selectedWire:null,revealed:!blitz,seen:new Set([...exam.seen,signatureNow]),started:performance.now(),selected:null,row:null};
+  exam={...exam,result,wrong,selectedWire:null,revealed:!blitz,seen:new Set([...exam.seen,signatureNow]),started:performance.now(),selected:null};
 }
-function optionButtons(key,label,options,current,locked) {
-  return '<fieldset'+(locked?' disabled':'')+'><legend>'+label+'</legend><div class="buttons">'+
-    options.map(([value,text])=>button(text,key,value,value===current)).join('')+'</div></fieldset>';
-}
-function renderResult(q) {
+const passed=()=>exam.result?.every(item=>item.ok);
+function renderResult() {
   if (!exam.result) return '<div id="result" aria-live="polite"></div>';
-  const pass=exam.result.every(x=>x.ok);
-  return '<div id="result" class="panel" tabindex="-1" aria-live="polite"><h2>'+(blitz?'交卷結果':title(q))+' · '+(pass?'全數通過':'未通過')+'</h2>'+
-    '<ol class="result-list">'+exam.result.map(({label,ok,hint})=>'<li><strong class="'+(ok?'good':'bad')+'">'+
-    (ok?'通過':'未通過')+' · '+label+'</strong><br>'+esc(hint)+'</li>').join('')+'</ol>'+
-    (blitz ? (blitz.finished===null?button('下一張','blitz-next','',null,'class="action"'):'') :
-      (exam.wrong.size?button('只清除錯線（保留對的）','clear-wrong'):'')+
-      button(exam.compare?'收起標準答案':'並列標準答案','compare','',exam.compare))+'</div>'+
-    (exam.compare?'<div id="answer" class="panel"><h2>學校範本</h2>'+diagram(q,canonical(q),null,true)+
-      '<p>'+equivalentNote(q)+'</p></div>':'');
+  return '<details id="result" class="panel"'+(resultOpen?' open':'')+'><summary>'+
+    (passed()?'全數通過':'未通過')+' · 批改明細</summary>'+
+    '<ol class="result-list">'+exam.result.map(({label,ok})=>'<li class="'+(ok?'good':'bad')+'">'+
+    (ok?'通過':'未通過')+' · '+esc(label)+'</li>').join('')+'</ol>'+
+    button('查看參考接線','compare')+'</details>';
 }
 function blitzSummary() {
   if (blitz?.finished==null) return '';
@@ -808,35 +865,31 @@ function blitzSummary() {
     '</ol>'+(score<blitz.queue.length?button('重刷錯題','retry','',null,'class="action"'):'')+'</section>';
 }
 function renderExam() {
-  const q=questions[exam.number-1], a=exam.attempt;
-  const choice=exam.mode==='specific'?String(exam.number):'';
-  const locked=Boolean(blitz && exam.result);
-  const chooser=blitz?'':'<div class="fields question-picker">'+select('pick','指定題目',[['','選擇試題'],
-    ...questions.map((item,i)=>[String(i+1),title(item)])],choice)+'</div>';
-  const tools='<div class="panel drill-picker">'+chooser+'<div class="buttons">'+button('隨機盲抽','random','',null,'class="action"')+
-    button('弱題優先抽考','weak')+button('依序練習','sequential')+button('6 題連刷（計時）','blitz')+
-    (exam.mode==='sequence'?button(exam.number===6?'從第一題再練':'下一題','next'):'')+'</div>'+
-    (blitz?'<p>已交卷 '+blitz.outcomes.length+'/'+blitz.queue.length+' · 用時 <strong id="blitz-clock">'+elapsed()+
-      '</strong></p>':'')+'</div>';
-  const s=sceneFor(q), hasEditable=editableEdges(s,a).length>0;
-  const controls='<div class="panel"><h2>接線操作</h2><fieldset'+(locked?' disabled':'')+
-    '><legend>接線範圍</legend><div class="buttons">'+
-    button('高壓預配／專刷二次側','prefill','',a.prefill)+
-    button('清除自接線','clear','',null,hasEditable?'':'disabled')+'</div></fieldset>'+
-    optionButtons('groove','紮線',Object.entries(grooveLabels),a.groove,locked)+
-    '<div class="buttons">'+button('交卷批改','submit','',null,
-      'class="action"'+(locked||exam.seen.has(signature(a))?' disabled':''))+'</div>'+
-    '<h3>接線清單</h3>'+wireList(s,a,locked)+'</div>';
-  const attempt='<div id="attempt" class="panel" tabindex="-1"><div id="undo-bar">'+
-    button('↶ 復原','undo','',null,locked||!exam.history.length?'disabled':'')+
-    '</div><h2 id="exam-title">'+
-    (blitz?'計時練習':exam.revealed?title(q):'盲抽練習')+'</h2>'+prompt(q)+diagram(q,a,null,false,!locked)+'</div>';
-  $('#exam').innerHTML=tools+blitzSummary()+'<div class="split">'+attempt+controls+'</div>'+
-    '<div class="split" style="margin-top:12px">'+renderResult(q)+
-    (exam.result?'<div class="panel" id="graded-layout"><h2>結線檢查圖</h2>'+diagram(q,a,exam.result)+'</div>':'')+'</div>';
+  const q=questions[exam.number-1], a=exam.attempt, s=sceneFor(q);
+  const locked=Boolean(blitz&&exam.result);
+  const disabled=condition=>condition?'disabled':'';
+  const next=locked&&blitz.finished===null?'blitz-next':!blitz&&passed()?'next':null;
+  const tools='<details class="bench-secondary"'+(toolsOpen?' open':'')+'><summary>接線清單與其他操作</summary><div class="buttons">'+
+    button('高壓預配','prefill','',a.prefill,disabled(locked))+
+    button('清除自接線','clear','',null,disabled(locked||!editableEdges(s,a).length))+
+    button('隨機盲抽','random','',null,disabled(Boolean(blitz)))+
+    button('弱題優先抽考','weak','',null,disabled(Boolean(blitz)))+
+    (!blitz&&!next?button('下一題','next'):'')+'</div>'+wireList(s,a,locked)+'</details>';
+  const strip='<div class="bench-strip"><div id="undo-bar">'+button('復原','undo','',null,disabled(locked||!exam.history.length))+
+    '</div>'+button('清錯線','clear-wrong','',null,disabled(locked||!exam.wrong.size))+
+    button('頂溝','groove','top',a.groove==='top',disabled(locked)+' aria-label="頂溝紮線"')+
+    button('邊溝','groove','side',a.groove==='side',disabled(locked)+' aria-label="邊溝紮線"')+
+    (next?button('下一題',next,'',null,'class="action"'):button('檢查','submit','',null,
+      'class="action" '+disabled(locked||exam.seen.has(signature(a)))))+'</div>';
+  $('#exam').innerHTML='<div id="attempt" tabindex="-1"><div class="sheet-caption"><p id="exam-title">'+
+    esc(q.type+' · '+q.supply)+'</p>'+button(promptOpen?'收起題文':'展開題文','practice-prompt','',null,
+      'id="practice-prompt-toggle" aria-expanded="'+promptOpen+'"')+'</div>'+prompt(q,!promptOpen)+
+    diagram(q,a,exam.result,false,true)+strip+'</div>'+
+    '<p class="key-hint">1–6 選題 · Z 復原 · Enter 檢查／續題 · N 下一題 · T 計時</p>'+
+    renderResult()+blitzSummary()+tools;
 }
 function renderMastery() {
-  $('#mastery').innerHTML='<div class="panel"><h2>持續複習與熟練度</h2>'+
+  $('#mastery').innerHTML='<div class="panel"><h2>熟練度</h2><p>六題全對最快用時 · '+(bestTime===null?'尚無紀錄':formatTime(bestTime))+'</p>'+
     (storageAvailable?'':'<p class="bad" role="status">此瀏覽器無法儲存紀錄，重新整理後會清空。</p>')+
     '<div class="meters">'+stats.map((s,i)=>{
       const percent=s.attempts?Math.round(s.passes*100/s.attempts):0;
@@ -851,18 +904,25 @@ function renderMastery() {
         '<p class="muted">上次練習：'+practiced+'</p>'+
         '<p class="muted">常錯：'+(common||'尚無')+'</p></article>';
     }).join('')+'</div><div class="buttons" style="margin-top:12px">'+
-    button('弱題優先抽考','weak')+button('清除複習紀錄','reset')+'</div></div>';
+    '<details><summary>管理紀錄</summary>'+button('清除複習紀錄','reset')+'</details>'+'</div></div>';
 }
 function render() {
   const focus=document.activeElement;
   const id=focus?.id, action=focus?.dataset.action, value=focus?.dataset.value;
-  for (const name of ['lesson','exam','mastery']) {
+  for (const name of ['lesson','exam']) {
     $('#'+name).hidden=tab!==name;
     $('[data-action="tab"][data-value="'+name+'"]').setAttribute('aria-pressed',String(tab===name));
   }
   if (tab==='lesson') renderLesson();
   if (tab==='exam') renderExam();
-  if (tab==='mastery') renderMastery();
+  $('#questions').innerHTML=questions.map((_,i)=>button(String(i+1),'question',i+1,
+    !blitz&&exam.revealed&&exam.number===i+1,blitz?'disabled':'')).join('');
+  const clock=$('#blitz-clock');
+  clock.classList.toggle('clock-idle',!blitz);
+  clock.textContent=blitz?blitz.outcomes.length+'/'+blitz.queue.length+' · '+elapsed():'';
+  const timer=$('[data-action="blitz"]');
+  timer.textContent=blitz?'退出計時':'計時';
+  timer.setAttribute('aria-pressed',String(Boolean(blitz)));
   const restored=id?document.getElementById(id):
     action?[...document.querySelectorAll('[data-action]')].find(b=>b.dataset.action===action&&b.dataset.value===value&&b.getClientRects().length):null;
   if (restored?.getClientRects().length) restored.focus({preventScroll:true});
@@ -898,32 +958,32 @@ function wireList(s,a,locked) {
     (a.prefill&&s.high.includes(key)?' · 預配':button('刪除','remove-wire',key,null,
       (locked?'disabled ':'')+'aria-label="刪除 '+esc(connection(s,key))+'"'))+'</li>').join('')+'</ol>';
 }
-const preference=matchMedia('(prefers-color-scheme: dark)');
 function themeLabel() {
-  const dark=document.documentElement.dataset.theme?
-    document.documentElement.dataset.theme==='dark':preference.matches;
-  $('#theme').textContent=dark?'切換淺色':'切換深色';
+  const dark=document.documentElement.dataset.theme==='dark';
+  $('#theme').textContent=dark?'☀':'☾';
+  $('#theme').setAttribute('aria-label',dark?'切換淺色':'切換深色');
   return dark;
 }
-const savedTheme=readStorage('station3-theme');
-if (['light','dark'].includes(savedTheme)) document.documentElement.dataset.theme=savedTheme;
-preference.addEventListener('change',themeLabel);
 themeLabel();
 const actions={
   tab:value=>{tab=value;},
-  lesson:value=>{lesson=Number(value);},
+  question:value=>{if (!blitz) start(Number(value),'specific');},
+  'practice-prompt':()=>{promptOpen=!promptOpen;},
   random:()=>start(randomQuestion(exam.number),'random'),
   weak:()=>{tab='exam';fireWeak();},
-  sequential:()=>start(1,'sequence'),
-  next:()=>start(exam.number%6+1,'sequence'),
+  next:()=>{if (!blitz) start(exam.number%6+1,'sequence');},
   layer:value=>{lessonLayer=Number(value);},
-  lengths:()=>{if(tab==='lesson') lessonLengths=!lessonLengths; else exam={...exam,lengths:!exam.lengths};},
+  lengths:()=>{lessonLengths=!lessonLengths;},
   zoom:value=>{exam={...exam,zoom:value==='full'?false:value};},
   prefill:()=>edit({prefill:!exam.attempt.prefill}),
   undo:undoWires,
   'clear-wrong':()=>removeEdges(exam.wrong),
   clear:clearWires,
-  blitz:()=>startBlitz(questions.map((_,i)=>i+1)),
+  blitz:()=>{
+    tab='exam';
+    if (blitz) start(exam.number,'specific');
+    else startBlitz(questions.map((_,i)=>i+1));
+  },
   'blitz-next':nextBlitz,
   retry:()=>startBlitz(blitz.outcomes.filter(item=>!item.pass).map(item=>item.number)),
   groove:value=>edit({groove:value}),
@@ -933,10 +993,12 @@ const actions={
   'cancel-wire':()=>{exam={...exam,selectedWire:null};},
   terminal:pickTerminal,
   submit,
-  compare:()=>{exam={...exam,compare:!exam.compare,lengths:false};},
+  compare:()=>{tab='lesson';lessonLayer=0;},
   reset:()=>{
     if (!confirm('清除本機六題的複習紀錄？')) return;
     stats=questions.map(emptyStat);
+    bestTime=null;
+    writeStorage(bestKey,'0');
     writeStorage(storageKey,JSON.stringify(stats));
   },
   theme:()=>{
@@ -991,6 +1053,11 @@ window.visualViewport?.addEventListener('resize',positionWireConfirm);
 window.visualViewport?.addEventListener('scroll',positionWireConfirm);
 function activate(control,event) {
   const {action,value}=control.dataset;
+  if (control.disabled || !Object.hasOwn(actions,action)) return;
+  if (blitz&&exam.result&&['terminal','select-wire','confirm-wire','prefill','groove','undo','clear','clear-wrong','remove-wire'].includes(action)) return;
+  toolsOpen=$('.bench-secondary')?.open??toolsOpen;
+  resultOpen=$('#result')?.open??resultOpen;
+  const beforeResult=exam.result;
   if (action==='select-wire') wireTap=event?.detail?{x:event.clientX,y:event.clientY}:null;
   const previous=$('#practice-scroll');
   const x=previous?.scrollLeft??0, y=previous?.scrollTop??0;
@@ -1010,8 +1077,14 @@ function activate(control,event) {
     const undo=$('#undo-bar button');
     (undo?.disabled?$('#attempt'):undo)?.focus({preventScroll:true});
   }
-  if (action==='submit') ($('#blitz-summary')??$('#result')).focus();
-  if (['blitz','blitz-next','retry'].includes(action)) $('#attempt').focus();
+  if (action==='submit'&&exam.result!==beforeResult) {
+    resultOpen=true;
+    $('#result').open=true;
+    ($('.bench-strip .action:not(:disabled)')??$('#attempt')).focus({preventScroll:true});
+  }
+  if (tab==='exam'&&['blitz','blitz-next','retry','tab','question','next','random','weak'].includes(action)) {
+    $('#attempt').focus({preventScroll:true});
+  }
 }
 function centerlineDistance(path,x,y) {
   const matrix=path.getScreenCTM(), length=path.getTotalLength();
@@ -1050,34 +1123,39 @@ document.addEventListener('click',event=>{
   }
 });
 document.addEventListener('keydown',event=>{
-  if (tab==='exam'&&!(blitz&&exam.result)&&
-      !event.target.closest('form,input,textarea,select,[contenteditable],[role="textbox"]')&&
-      !event.target.isContentEditable) {
-    if (event.key.toLowerCase()==='z'&&(event.metaKey||event.ctrlKey)&&
-        !event.shiftKey&&!event.altKey&&!event.repeat&&exam.history.length) {
-      event.preventDefault();
-      activate({dataset:{action:'undo'}});
-      return;
-    }
-    if (event.key==='Escape'&&exam.selectedWire) {
-      event.preventDefault();
-      activate({dataset:{action:'cancel-wire',value:exam.selectedWire}});
-      return;
-    }
+  if (event.defaultPrevented||event.isComposing) return;
+  if (event.repeat) {
+    if (event.key==='Enter'&&event.target.closest('button[data-action]')) event.preventDefault();
+    return;
   }
-  if (!(event.target instanceof SVGElement) || !event.target.hasAttribute('data-action') ||
-      !['Enter',' '].includes(event.key)) return;
+  const target=event.target;
+  if (target.closest('input,textarea,select,[role="textbox"],[contenteditable]')||target.isContentEditable) return;
+  if (event.key==='Escape'&&tab==='exam'&&(exam.selectedWire||exam.selected)) {
+    event.preventDefault();
+    if (exam.selectedWire) activate({dataset:{action:'cancel-wire',value:exam.selectedWire}});
+    else activate({dataset:{action:'terminal',value:exam.selected}});
+    return;
+  }
+  if (event.altKey||event.shiftKey) return;
+  if (target instanceof SVGElement&&target.hasAttribute('data-action')&&['Enter',' '].includes(event.key)) {
+    event.preventDefault();
+    activate(target);
+    return;
+  }
+  if (target.closest('button,a,summary,[role="button"],[role="link"]')) return;
+  const key=event.key.toLowerCase();
+  const modifier=event.metaKey||event.ctrlKey;
+  let control;
+  if (!modifier&&/^[1-6]$/.test(key)) control=$('[data-action="question"][data-value="'+key+'"]');
+  else if (!modifier&&key==='t') control=$('[data-action="blitz"]');
+  else if (tab==='exam'&&key==='z') control=$('#undo-bar button');
+  else if (tab==='exam'&&!modifier&&key==='enter') control=$('.bench-strip .action');
+  else if (tab==='exam'&&!modifier&&key==='n') control=$('[data-action="blitz-next"],[data-action="next"]');
+  if (!control||control.disabled) return;
   event.preventDefault();
-  activate(event.target);
+  activate(control);
 });
-document.addEventListener('change',event=>{
-  const {id,value}=event.target;
-  if (id==='pick' && value) {
-    start(Number(value),'specific');
-    render();
-  }
-});
-start(randomQuestion(),'random');
+start(1,'specific');
 render();
 </script>
 </body>
