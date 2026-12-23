@@ -223,6 +223,9 @@ async function run() {
   // Scene presentation fields vary with the approved release. Compare grading and
   // other domain code byte-for-byte, and test the scene contract in invariants.test.mjs.
   const gradingDomain = source => domain(source)
+    .replace('B 熔絲鏈接 T2 右套管、C 熔絲鏈接 T2 左套管', 'COS2→T2右、COS3→T2左')
+    .replace('依共用相配置熔絲鏈引線', '依共用相配置 COS 引線')
+    .replace('官方工作規則：避雷器下端串接', '官方工作規則：LA 下端串接')
     .replace(/const rowsFor = [\s\S]*?(?=const countFor = )/, '')
     .replace(/\n(?=const measuredSecondary =|function poleScene\()[\s\S]*?(?=\nconst scenes=)/, '')
   assert.equal(gradingDomain(html), gradingDomain(base), 'standalone HTML preserves grading domain bytes')

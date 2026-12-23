@@ -31,6 +31,7 @@ export async function checkLengthLayout(svg, description, allLabels = false) {
     const background = getComputedStyle(root).getPropertyValue('--panel')
     const overlaps = ([l,t,r,b],[L,T,R,B]) => l < R && r > L && t < B && b > T
     const glyphs = [...root.querySelectorAll('[data-node] circle:not(.connected-peer), [data-sleeve]')]
+      .filter(node => Number(getComputedStyle(node).opacity) > 0)
     const busRails = [...root.querySelectorAll('[data-bus-rail]')]
     if (busRails.length !== 4) throw new Error('Expected four bus rails in the diagram')
     return boxes.filter(({node}) => allLabels || node.hasAttribute('data-length-for')).flatMap(({node,box}) => {
@@ -49,7 +50,7 @@ export async function checkLengthLayout(svg, description, allLabels = false) {
           issues.push('text '+(other.node.dataset.lengthFor || other.node.textContent))
         }
       }
-      for (const glyph of [...glyphs,...busRails]) {
+      for (const glyph of [...glyphs, ...busRails, ...(allLabels ? root.querySelectorAll('[data-length-rail]') : [])]) {
         const g = glyph.getBoundingClientRect()
         const style = getComputedStyle(glyph)
         const matrix = glyph.getScreenCTM()

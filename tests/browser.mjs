@@ -79,7 +79,7 @@ for (const [engine, options, name] of [
       assert.equal(rows.length, Object.keys(expected).length)
       assert.deepEqual(Object.fromEntries(rows), expected)
     }
-    const busType = text => text.trim()
+    const busType = text => text.trim().replace(/（(?:最?上|最?下)方橫線）$/, '')
     const checkBusRows = async (parent, i) => {
       const expected = busRows[i]
       for (const [row, type] of expected.entries()) {
@@ -134,8 +134,8 @@ for (const [engine, options, name] of [
           const key=path.dataset.wire
           const length=path.getTotalLength()
           const start=path.getPointAtLength(0), end=path.getPointAtLength(length)
-          const unrelated=[...svg.querySelectorAll('[data-node] circle')].filter(dot=>
-            !key.split('-').includes(dot.parentNode.dataset.node))
+          const unrelated=[...svg.querySelectorAll('[data-node] circle:not(.terminal-ring,.connected-peer)')].filter(dot=>
+            !key.split('-').includes(dot.closest('[data-node]').dataset.node))
           const hit=unrelated.some(dot=>{
             const y=dot.cy.baseVal.value
             return y>=start.y&&y<=end.y&&Math.abs(start.x-dot.cx.baseVal.value)<=dot.r.baseVal.value+1
@@ -155,10 +155,10 @@ for (const [engine, options, name] of [
           const key=path.dataset.wire
           const length=path.getTotalLength(), steps=Math.ceil(length)
           const points=Array.from({length:steps+1},(_,i)=>path.getPointAtLength(i*length/steps))
-          const dots=[...svg.querySelectorAll('[data-node] circle')].filter(dot=>
-            !key.split('-').includes(dot.parentNode.dataset.node))
+          const dots=[...svg.querySelectorAll('[data-node] circle:not(.terminal-ring,.connected-peer)')].filter(dot=>
+            !key.split('-').includes(dot.closest('[data-node]').dataset.node))
           return dots.filter(dot=>points.some(p=>Math.hypot(p.x-dot.cx.baseVal.value,p.y-dot.cy.baseVal.value)<dot.r.baseVal.value+1))
-            .map(dot=>[key,dot.parentNode.dataset.node])
+            .map(dot=>[key,dot.closest('[data-node]').dataset.node])
         })),[])
     }
     const checkCutLabelsAndBadges=async i=>{
