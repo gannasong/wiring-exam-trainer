@@ -100,6 +100,7 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .top-bar{gap:16px}
 .top-bar h1{margin-right:auto;font-size:1.2rem;white-space:nowrap}
 .top-bar nav{margin:0;flex-wrap:nowrap;gap:4px}
+.top-bar nav button{flex:none;white-space:nowrap}
 #questions button{font-variant-numeric:tabular-nums;padding-inline:4px}
 .session-tools [data-action="blitz"]{width:88px}
 #blitz-clock{width:76px;flex:none;font-size:.75rem;text-align:center;white-space:nowrap}
@@ -109,7 +110,7 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 html{overflow-anchor:none}
 button,select{border-radius:8px}
 .panel{border-radius:14px;box-shadow:var(--lift)}
-button{transition:background-color var(--tactile),border-color var(--tactile),box-shadow var(--tactile)}
+button{transition:box-shadow var(--tactile)}
 @media(hover:hover){button:enabled:hover{box-shadow:inset 0 0 0 1px currentColor}}
 button:enabled:active{box-shadow:inset 0 2px 4px #0005}
 button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
