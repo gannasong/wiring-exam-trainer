@@ -88,7 +88,7 @@ Use the system sans-serif stack and keep the Traditional Chinese text readable a
 
 Use two tabs. Practice opens by default and holds the shared question picker, expandable original prompt, pole, and working controls. Reference holds the canonical diagram, full prompt, cut lengths, grounding notes, and progress. Both use the same active problem and keep its in-progress wires.
 
-Give the pole the remaining viewport height in collapsed Practice. The pole has a 530:680 aspect ratio and a 500px Practice width cap. Keep a 20px hint row. Anchor controls above and below the pole, and give long grading and wire lists their own scroll regions. Preserve at least 44 CSS pixels for mobile controls, with zoom for tightly spaced terminals.
+Give the pole the remaining viewport height in collapsed Practice. The pole has a 530:680 aspect ratio and a 500px Practice width cap. Keep a 20px hint row. Anchor controls above and below the pole, and give long grading and wire lists their own scroll regions. Preserve at least 44 CSS pixels for mobile controls. Taps near tightly spaced terminals use distance to resolve the intended target in the full diagram.
 
 ## Elevation & Depth
 

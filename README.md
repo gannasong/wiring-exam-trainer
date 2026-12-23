@@ -10,7 +10,7 @@ Practice opens on the wiring canvas. Expand the original prompt in place, or swi
 
 The dashed primary delta routes on questions 3 and 6 are preset. Every transformer starts with its dotted X3–X2 bridge installed, and both pins remain available for student wiring. Gaps and crossover humps mark wires that pass without joining. The school diagrams use straight yellow LV drops and a C-shared V primary in questions 1 and 2. The grader also accepts the complete B-shared V3 primary with its explicit bushing jumper and electrically equivalent secondary connections.
 
-Select two terminals to add a wire. When a terminal is selected, red dashed rings mark its editable connections. Select a ringed terminal to remove that one wire. Both endpoints accept Enter or Space. On a narrow screen, use the region buttons to enlarge the pole, then scroll within the diagram. A selected terminal stays active while you scroll or change the zoom.
+Select two terminals to add a wire. When a terminal is selected, red dashed rings mark its editable connections. Select a ringed terminal to remove that one wire. Both endpoints accept Enter or Space. Practice keeps the whole pole in view on narrow screens. Tap the terminal dots to connect them.
 
 Select a wire and press its floating × to remove it. Select the empty canvas or press Escape to dismiss the confirmation. Open the secondary controls to delete a specific wire or reset your wiring. Undo reverses the last wiring edit, including a batch clear. Fixed connections and high-voltage prefill are protected while active.
 
