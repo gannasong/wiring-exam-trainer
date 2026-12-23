@@ -39,6 +39,12 @@ for (const [engine, options, name] of [
     const control=(action,value='',parent='#exam')=>page.locator(parent+' [data-action="'+action+'"][data-value="'+value+'"]')
     const act=(action,value='',parent='#exam')=>pressDisclosed(control(action,value,parent),press)
     const tab=value=>press(page.locator(`button[data-action="tab"][data-value="${value}"]`))
+    const result=page.locator('#result')
+    const gradeStatus=()=>result.locator('summary').textContent()
+    const gradeDetails=async ()=>{
+      if (await result.getAttribute('open')===null) await press(result.locator('summary'))
+      return result.innerText()
+    }
     const compare=async ()=>{
       const action=control('compare')
       if (await action.count()) await pressDisclosed(action,press)
@@ -409,7 +415,7 @@ for (const [engine, options, name] of [
     assert.equal(await edge('G1-R0').count(),1)
     await act('submit')
     assert.ok(await control('submit').isDisabled())
-    assert.match(await page.locator('#result').innerText(),/不允許：T1 外殼 ↔ N 被接地/)
+    assert.match(await gradeDetails(),/不允許：T1 外殼 ↔ N 被接地/)
     await compare()
     assert.equal(await page.locator('#exam #answer').count(),0)
     assert.ok(await page.locator('#lesson .pole').isVisible())
@@ -435,10 +441,10 @@ for (const [engine, options, name] of [
       assert.ok(i>=0)
       return i
     }
-    async function solve(i,classic=false,full=false) {
+    async function solve(i,classic=false,full=false,prefill=false) {
       const [links,tanks,groove]=secondary[i]
       const la=[3,4].includes(i)?['LAD-LCD']:['LAD-LBD','LBD-LCD']
-      if (i%2===0||classic||full) {
+      if (!prefill&&(i%2===0||classic||full)) {
         const phases=[3,4].includes(i)?['A','C']:['A','B','C']
         const feeds=tanks===3?[]:phases.length===2?['CAD-P11','CCD-P21']:classic?
           ['CAD-P11','CBD-P12','P12-P21','CCD-P22']:['CAD-P11','P12-P21','CCD-P21','CBD-P22']
@@ -474,14 +480,14 @@ for (const [engine, options, name] of [
     await nodeWire('13-R0')
     for (const key of ['13-R0','21-R2','G1-left','R0-left','LAD-right']) assert.equal(await edge(key).count(),1)
     await act('submit')
-    assert.match(await page.locator('#result h2').textContent(),/全數通過/)
-    assert.match(await page.locator('#result').innerText(),/電氣正確！學校範本是共用 C 相（COS2→T2右、COS3→T2左）/)
+    assert.match(await gradeStatus(),/全數通過/)
+    assert.match(await gradeDetails(),/電氣正確！學校範本是共用 C 相（COS2→T2右、COS3→T2左）/)
     for (const i of [0,1,2,3,4,5]) {
       await tab('exam')
       await press(questionButton(page, String(i+1)))
       await solve(i,false,true)
       await act('submit')
-      assert.match(await page.locator('#result h2').textContent(),/全數通過/)
+      assert.match(await gradeStatus(),/全數通過/)
       if (shots) await page.locator('#attempt .pole').screenshot({path:join(shots,name+'-q'+(i+1)+'-practice.png')})
       await compare()
       assert.ok(await page.locator('#lesson .pole').isVisible())
@@ -530,7 +536,7 @@ for (const [engine, options, name] of [
       assert.equal(await page.locator('#attempt path.rose').count(),0)
       if (round!==0) await solve(i)
       await act('submit')
-      assert.match(await page.locator('#result h2').textContent(),round===0?/未通過/:/全數通過/)
+      assert.match(await gradeStatus(),round===0?/未通過/:/全數通過/)
       if (round<5) await act('blitz-next')
     }
     assert.equal(seen.size,6)
@@ -539,12 +545,26 @@ for (const [engine, options, name] of [
     await solve(await activeIndex())
     await act('submit')
     assert.match(await page.locator('#blitz-summary').innerText(),/連刷結果 · 1\/1/)
+    const blitzButton=page.locator('button[data-action="blitz"]')
+    await press(blitzButton)
+    await press(blitzButton)
+    for (let round=0;round<6;round++) {
+      await solve(await activeIndex(),false,false,true)
+      await act('submit')
+      assert.match(await gradeStatus(),/全數通過/)
+      if (round<5) await act('blitz-next')
+    }
+    const completeRun=await page.locator('#blitz-summary').innerText()
+    assert.match(completeRun,/連刷結果 · 6\/6/)
+    const best=completeRun.match(/總用時 (\d+:\d+)/)?.[1]
+    assert.ok(best)
     await context.setOffline(false)
     await page.reload()
     await context.setOffline(true)
     assert.equal(await page.locator('html').getAttribute('data-theme'),'dark')
     await tab('lesson')
     assert.equal(await page.locator('#mastery [data-stat]').count(),6)
+    assert.ok((await page.locator('#mastery').innerText()).includes(best))
     assert.ok((await page.locator('#mastery [data-stat] progress').evaluateAll(items=>items.some(p=>p.value>0))))
     await act('weak','','#mastery')
     assert.equal(await page.locator('#attempt').isVisible(),true)

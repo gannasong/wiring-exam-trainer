@@ -29,12 +29,13 @@ async function layout(page, press, shot) {
   const tabs = page.locator('button[data-action="tab"]')
   assert.deepEqual((await tabs.evaluateAll(nodes => nodes.map(node => node.dataset.value))).sort(),
     ['exam', 'lesson'], 'Practice and Reference are the only navigation tabs')
+  assert.deepEqual(await tabs.allTextContents(), ['練習', '圖解與說明'])
   assert.equal(await page.locator('select#pick, .drill-picker').count(), 0)
   await press(questionButton(page, 1))
   const problems = await page.evaluate(() => {
     const visible = node => node.getClientRects().length > 0
     const controls = [...document.querySelectorAll(
-      'button:is([data-action="tab"],[data-action="question"],[data-action="blitz"],#theme,#practice-prompt-toggle), #undo-bar button, .practice-zoom button'
+      'button:is([data-action="tab"],[data-action="question"],[data-action="blitz"],#theme,#practice-prompt-toggle), .bench-strip button, .practice-zoom button'
     )].filter(visible)
     const boxes = controls.map(node => [node.id || node.dataset.action, node.getBoundingClientRect()])
     const faults = boxes.flatMap(([name, b], index) => [
@@ -200,8 +201,12 @@ async function keyboard(page, press) {
 }
 
 async function run() {
-  const path = resolve(process.env.TRAINER_TARGET ?? 'index.html')
-  const html = await readFile(path, 'utf8')
+  const target = process.env.TRAINER_TARGET ?? 'index.html'
+  const location = target.startsWith('https:') ? new URL(target) : pathToFileURL(resolve(target))
+  assert.ok(!location.username && !location.password && !location.hash, 'Use a document URL without credentials or a fragment')
+  const url = location.href
+  const live = location.protocol === 'https:'
+  const html = await readFile(live ? 'index.html' : location, 'utf8')
   const base = execFileSync('git', ['show', 'b7d24214d8b237014ae39b06a8bdddc1ffd2efbb:index.html'], { encoding: 'utf8' })
   const domain = source => source.match(/<script id="domain">([\s\S]*?)<\/script>/)?.[1]
   assert.ok(domain(html))
@@ -218,7 +223,17 @@ async function run() {
         const context = await browser.newContext({ ...options, colorScheme: 'dark', serviceWorkers: 'block' })
         try {
           const errors = []
-          await context.route(/^https?:/, route => {
+          await context.route(/^https?:/, async route => {
+            const request = route.request()
+            if (live && request.url() === url && request.method() === 'GET' &&
+                request.isNavigationRequest() && request.resourceType() === 'document' && !request.frame().parentFrame()) {
+              const response = await route.fetch({ maxRedirects: 0 })
+              if (response.status() === 200 && (await response.body()).equals(Buffer.from(html))) {
+                return route.fulfill({ response })
+              }
+              errors.push('live artifact differs from the checked-out HTML or did not return HTTP 200')
+              return route.abort()
+            }
             errors.push('unexpected HTTP request')
             return route.abort()
           })
@@ -229,7 +244,7 @@ async function run() {
           const page = await context.newPage()
           page.setDefaultTimeout(2000)
           page.on('pageerror', error => errors.push(String(error)))
-          await page.goto(pathToFileURL(path).href)
+          await page.goto(url)
           const press = locator => options.hasTouch ? locator.tap() : locator.click()
           const shot = async title => {
             const folder = process.env.TRAINER_SHOTS
