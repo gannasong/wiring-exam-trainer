@@ -29,9 +29,10 @@ export async function checkLengthLayout(svg, description) {
     }
     const background = getComputedStyle(root).getPropertyValue('--panel')
     const overlaps = ([l,t,r,b],[L,T,R,B]) => l < R && r > L && t < B && b > T
-    const circles = [...root.querySelectorAll('[data-node] circle:not(.connected-peer)')]
-    const busRails = [...root.querySelectorAll('.pole-base line')].filter(line =>
-      [604,638,672,706].includes(line.y1.baseVal.value) && line.y1.baseVal.value === line.y2.baseVal.value)
+    const glyphs = [...root.querySelectorAll('[data-node] circle:not(.connected-peer), [data-sleeve]')]
+    const busRails = [604,638,672,706].flatMap(y =>
+      [...root.querySelectorAll('.pole-base path[d="M54 '+y+'L532 '+y+'"]')])
+    if (busRails.length !== 4) throw new Error('Expected four bus rails in the diagram')
     return boxes.filter(({node}) => node.hasAttribute('data-length-for')).flatMap(({node,box}) => {
       const id = node.dataset.lengthFor
       const issues = []
@@ -46,10 +47,10 @@ export async function checkLengthLayout(svg, description) {
           issues.push('text '+(other.node.dataset.lengthFor || other.node.textContent))
         }
       }
-      for (const glyph of [...circles,...busRails]) {
+      for (const glyph of [...glyphs,...busRails]) {
         const g = glyph.getBoundingClientRect()
         if (overlaps(box,[g.left,g.top-.5,g.right,g.bottom+.5])) {
-          issues.push('glyph '+(glyph.closest('[data-node]')?.dataset.node || 'bus rail'))
+          issues.push('glyph '+(glyph.closest('[data-node]')?.dataset.node || glyph.getAttribute('data-sleeve') || 'bus rail'))
         }
       }
       return issues.length ? [{id,issues}] : []
