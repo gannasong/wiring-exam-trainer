@@ -13,7 +13,7 @@ const navigation=request=>request.isNavigationRequest()&&request.resourceType()=
   !request.frame().parentFrame()&&request.method()==='GET'&&request.url()===url
 const layoutFailures=[]
 async function probeLengthLayout(svg, label) {
-  try { await checkLengthLayout(svg,label) }
+  try { await checkLengthLayout(svg,label,true) }
   catch (error) { layoutFailures.push(error); console.error(label, error.message) }
 }
 
@@ -27,6 +27,7 @@ const secondary = [
 ]
 for (const [engine, options, name] of [
   [chromium,{viewport:{width:1280,height:900}},'chromium'],
+  [chromium,{viewport:{width:1440,height:900}},'chromium-1440'],
   [webkit,{...devices['iPhone 13'],viewport:{width:390,height:844}},'iphone-webkit'],
 ]) {
   const browser=await engine.launch()
