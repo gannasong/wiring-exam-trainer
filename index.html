@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -104,12 +104,27 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .session-tools [data-action="blitz"]{width:88px}
 #blitz-clock{width:76px;flex:none;font-size:.75rem;text-align:center;white-space:nowrap}
 .clock-idle{visibility:hidden}
-button,select,.panel,.pole-scroll,svg{border-radius:2px}
-button[aria-pressed="true"],.action{font-weight:inherit}
+:root{--bg:#f4f0e7;--panel:#fffcf5;--edge:#d6cdbf;--accent:#363832;--focus:#9b510f;--lift:0 1px 2px #352a1914,0 8px 22px #352a190c;--tactile:150ms ease-out}
+:root[data-theme="dark"]{--bg:#252729;--panel:#303234;--edge:#565555;--accent:#f0d1a4;--focus:#f2ad63;--lift:0 1px 2px #0004,0 8px 22px #0003}
+html{overflow-anchor:none}
+button,select{border-radius:8px}
+.panel{border-radius:14px;box-shadow:var(--lift)}
+button{transition:background-color var(--tactile),border-color var(--tactile),box-shadow var(--tactile)}
+@media(hover:hover){button:enabled:hover{box-shadow:inset 0 0 0 1px currentColor}}
+button:enabled:active{box-shadow:inset 0 2px 4px #0005}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+#questions button[aria-pressed="true"]{opacity:1}
+.pole-scroll,svg.pole{border-radius:12px}
+.pole-scroll{box-shadow:var(--lift)}
+:root[data-theme="dark"] .pole{--panel:#181a1d;--muted:#b7bac0}
+.practice .node-hit:focus-visible,.practice .hit-wire:focus-visible{stroke:var(--focus)}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
 #attempt:focus{outline:none}
 #attempt>.prompt{margin:6px auto;max-width:72ch}
 .sheet-caption{justify-content:center;min-height:44px;font-size:.875rem;gap:10px}
 .sheet-caption p{margin:0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet-caption{margin-bottom:6px}
+.sheet-caption .ground-summary{display:block;color:var(--muted);font-size:.75rem;overflow:hidden;text-overflow:ellipsis}
 #practice-prompt-toggle{flex:none;font-size:.8125rem}
 #attempt figure{margin:0 auto;max-width:500px}
 #attempt svg{aspect-ratio:530/680}
@@ -122,20 +137,25 @@ button[aria-pressed="true"],.action{font-weight:inherit}
 .bench-strip{justify-content:center;margin:6px 0;flex-wrap:nowrap}
 #undo-bar{position:static;display:contents}
 .bench-strip button{white-space:nowrap;font-size:.875rem}
-.bench-strip .action{width:72px}
+.bench-strip .action{width:90px}
 .bench-secondary{text-align:center;font-size:.875rem}
 .bench-secondary summary{cursor:pointer}
 summary{cursor:pointer;padding:10px 0;min-height:44px}
 .bench-secondary .buttons{justify-content:center}
-.bench-secondary .wire-list{text-align:left;max-width:520px;margin-inline:auto}
+.bench-secondary .wire-list{text-align:left;max-width:500px;margin-inline:auto;block-size:160px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
 .key-hint{text-align:center;font-size:.75rem;color:var(--muted);margin:4px 0}
-#result:empty{display:none}
+#result{max-width:500px;margin:0 auto}
+.check-report{block-size:168px;padding:0 12px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.check-report summary h2{display:inline;font-size:.9375rem;margin:0}
+.result-list{margin:0 0 8px;font-size:.875rem}
+.result-list p{margin:2px 0 0;color:var(--ink);text-wrap:pretty}
 #lesson figure{max-width:520px}
 @media(max-width:760px){
   .top-bar{flex-wrap:wrap;gap:4px 8px}
   .top-bar h1{order:0;font-size:1rem}
   .top-bar nav{order:1}
   .session-tools{order:2}
+  .session-tools [data-action="blitz"]{width:auto;min-width:64px}
   .question-strip{order:3;width:100%;justify-content:center;flex-wrap:wrap;gap:4px}
   #questions{justify-content:center;gap:4px}
   .sheet-caption{justify-content:space-between}
@@ -150,12 +170,12 @@ summary{cursor:pointer;padding:10px 0;min-height:44px}
   <h1>變壓器結線</h1>
   <nav aria-label="練習功能">
     <button data-action="tab" data-value="exam">練習</button>
-    <button data-action="tab" data-value="lesson">參考</button>
+    <button data-action="tab" data-value="lesson">圖解與說明</button>
   </nav>
   <div class="question-strip"><div id="questions" aria-label="選擇試題"></div>
     <span id="blitz-clock" class="clock-idle" aria-label="計時進度"></span></div>
   <div class="session-tools">
-    <button data-action="blitz" aria-pressed="false">計時</button>
+    <button data-action="blitz" aria-pressed="false">隨機</button>
     <button id="theme" data-action="theme" aria-label="切換深色">☾</button>
   </div>
 </div></header>
@@ -657,8 +677,8 @@ function diagram(q,a,graded=null,answer=false,interactive=false) {
   const status=interactive&&(exam.selectedWire?'已選連線，點 × 拆線，點空白取消。':exam.selected?
     '已選 '+esc(s.nodes[exam.selected].name)+(peers.size?'。點紅圈拆線，點其他端點接線。':'。請點另一端接線。'):
     '點兩個端點接線。放大後可滑動圖面。');
-  const zoomMenu=interactive?'<div class="buttons practice-zoom">'+button('全桿','zoom','full',!zoom)+
-    [['高壓','high'],['變壓器','coils'],['低壓與接地','low']].map(([name,id])=>button(name,'zoom',id,zoom===id)).join('')+
+  const zoomMenu=interactive?'<div class="buttons practice-zoom">'+button('全圖','zoom','full',!zoom)+
+    [['一次側','high'],['變壓器','coils'],['低壓','low']].map(([name,id])=>button(name,'zoom',id,zoom===id)).join('')+
     '</div><p class="muted practice-status" role="status">'+(blitz&&exam.result?'本題已交卷。':status)+'</p>':'';
   const lengthToggle=answer?button('顯示學校裁線長度 (cm)','lengths','',Boolean(lengths)):'';
   return '<figure>'+overlay+lengthToggle+zoomMenu+'<div class="pole-scroll'+(zoom?' zoomed':'')+'"'+
@@ -846,15 +866,16 @@ function submit() {
       }
     }
   }
-  exam={...exam,result,wrong,selectedWire:null,revealed:!blitz,seen:new Set([...exam.seen,signatureNow]),started:performance.now(),selected:null};
+  exam={...exam,result,report:result,wrong,selectedWire:null,revealed:!blitz,seen:new Set([...exam.seen,signatureNow]),started:performance.now(),selected:null};
 }
 const passed=()=>exam.result?.every(item=>item.ok);
 function renderResult() {
-  if (!exam.result) return '<div id="result" aria-live="polite"></div>';
-  return '<details id="result" class="panel"'+(resultOpen?' open':'')+'><summary>'+
-    (passed()?'全數通過':'未通過')+' · 批改明細</summary>'+
-    '<ol class="result-list">'+exam.result.map(({label,ok})=>'<li class="'+(ok?'good':'bad')+'">'+
-    (ok?'通過':'未通過')+' · '+esc(label)+'</li>').join('')+'</ol>'+
+  if (!exam.report) return '<div id="result" aria-live="polite"></div>';
+  const reportLabel=exam.result?(passed()?'全數通過':'未通過'):'上次檢查（接線已變更）';
+  return '<details id="result" class="panel check-report"'+(resultOpen?' open':'')+'><summary><h2>'+
+    reportLabel+' · 批改明細</h2></summary>'+
+    '<ol class="result-list">'+exam.report.map(({label,ok,hint})=>'<li class="'+(ok?'good':'bad')+'">'+
+    (ok?'通過':'未通過')+' · '+esc(label)+'<p>'+esc(hint)+'</p></li>').join('')+'</ol>'+
     button('查看參考接線','compare')+'</details>';
 }
 function blitzSummary() {
@@ -874,18 +895,18 @@ function renderExam() {
     button('清除自接線','clear','',null,disabled(locked||!editableEdges(s,a).length))+
     button('隨機盲抽','random','',null,disabled(Boolean(blitz)))+
     button('弱題優先抽考','weak','',null,disabled(Boolean(blitz)))+
-    (!blitz&&!next?button('下一題','next'):'')+'</div>'+wireList(s,a,locked)+'</details>';
+    (!blitz&&!next?button('下一題 →','next'):'')+'</div>'+wireList(s,a,locked)+'</details>';
   const strip='<div class="bench-strip"><div id="undo-bar">'+button('復原','undo','',null,disabled(locked||!exam.history.length))+
-    '</div>'+button('清錯線','clear-wrong','',null,disabled(locked||!exam.wrong.size))+
+    '</div>'+button('清錯','clear-wrong','',null,disabled(locked||!exam.wrong.size))+
     button('頂溝','groove','top',a.groove==='top',disabled(locked)+' aria-label="頂溝紮線"')+
     button('邊溝','groove','side',a.groove==='side',disabled(locked)+' aria-label="邊溝紮線"')+
-    (next?button('下一題',next,'',null,'class="action"'):button('檢查','submit','',null,
+    (next?button('下一題 →',next,'',null,'class="action"'):button('檢查','submit','',null,
       'class="action" '+disabled(locked||exam.seen.has(signature(a)))))+'</div>';
   $('#exam').innerHTML='<div id="attempt" tabindex="-1"><div class="sheet-caption"><p id="exam-title">'+
-    esc(q.type+' · '+q.supply)+'</p>'+button(promptOpen?'收起題文':'展開題文','practice-prompt','',null,
+    esc(title(q)+' · '+q.type+' · '+q.supply)+'<span class="ground-summary">'+esc(q.ground)+'</span></p>'+button('原題','practice-prompt','',null,
       'id="practice-prompt-toggle" aria-expanded="'+promptOpen+'"')+'</div>'+prompt(q,!promptOpen)+
     diagram(q,a,exam.result,false,true)+strip+'</div>'+
-    '<p class="key-hint">1–6 選題 · Z 復原 · Enter 檢查／續題 · N 下一題 · T 計時</p>'+
+    '<p class="key-hint">1–6 選題 · Z 復原 · Enter 檢查／續題 · N 下一題 · T 主題</p>'+
     renderResult()+blitzSummary()+tools;
 }
 function renderMastery() {
@@ -916,12 +937,11 @@ function render() {
   if (tab==='lesson') renderLesson();
   if (tab==='exam') renderExam();
   $('#questions').innerHTML=questions.map((_,i)=>button(String(i+1),'question',i+1,
-    !blitz&&exam.revealed&&exam.number===i+1,blitz?'disabled':'')).join('');
+    exam.number===i+1,blitz?'disabled':'')).join('');
   const clock=$('#blitz-clock');
   clock.classList.toggle('clock-idle',!blitz);
   clock.textContent=blitz?blitz.outcomes.length+'/'+blitz.queue.length+' · '+elapsed():'';
   const timer=$('[data-action="blitz"]');
-  timer.textContent=blitz?'退出計時':'計時';
   timer.setAttribute('aria-pressed',String(Boolean(blitz)));
   const restored=id?document.getElementById(id):
     action?[...document.querySelectorAll('[data-action]')].find(b=>b.dataset.action===action&&b.dataset.value===value&&b.getClientRects().length):null;
@@ -1055,14 +1075,22 @@ function activate(control,event) {
   const {action,value}=control.dataset;
   if (control.disabled || !Object.hasOwn(actions,action)) return;
   if (blitz&&exam.result&&['terminal','select-wire','confirm-wire','prefill','groove','undo','clear','clear-wrong','remove-wire'].includes(action)) return;
+  if (action==='theme') {
+    actions.theme();
+    return;
+  }
   toolsOpen=$('.bench-secondary')?.open??toolsOpen;
   resultOpen=$('#result')?.open??resultOpen;
   const beforeResult=exam.result;
   if (action==='select-wire') wireTap=event?.detail?{x:event.clientX,y:event.clientY}:null;
   const previous=$('#practice-scroll');
   const x=previous?.scrollLeft??0, y=previous?.scrollTop??0;
+  const wireListTop=$('.bench-secondary .wire-list')?.scrollTop??0;
+  const reportTop=$('#result')?.scrollTop??0;
   actions[action](control.dataset.value);
   render();
+  $('.bench-secondary .wire-list')?.scrollTo(0,wireListTop);
+  $('#result')?.scrollTo(0,action==='submit'?0:reportTop);
   const scroller=$('#practice-scroll');
   if (scroller) {
     if (action==='zoom'&&exam.zoom) centerRegion(scroller);
@@ -1147,7 +1175,7 @@ document.addEventListener('keydown',event=>{
   const modifier=event.metaKey||event.ctrlKey;
   let control;
   if (!modifier&&/^[1-6]$/.test(key)) control=$('[data-action="question"][data-value="'+key+'"]');
-  else if (!modifier&&key==='t') control=$('[data-action="blitz"]');
+  else if (!modifier&&key==='t') control=$('[data-action="theme"]');
   else if (tab==='exam'&&key==='z') control=$('#undo-bar button');
   else if (tab==='exam'&&!modifier&&key==='enter') control=$('.bench-strip .action');
   else if (tab==='exam'&&!modifier&&key==='n') control=$('[data-action="blitz-next"],[data-action="next"]');
