@@ -1,3 +1,4 @@
+import { aliases, lengths } from './lengths.mjs'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -131,7 +132,14 @@ async function traceQuestion(page, touch, question, seed, trace) {
   const verify = async () => {
     const editable = edges.filter(edge => !(prefill && supplied.includes(edge)))
     assert.deepEqual(await values(list, 'value'), [...editable].sort())
-    assert.deepEqual(await values(svgEdges, 'wire'), [...new Set([...edges, ...(prefill ? supplied : [])])].sort())
+    const shown = [...new Set([...edges, ...(prefill ? supplied : [])])].sort()
+    assert.deepEqual(await values(svgEdges, 'wire'), shown)
+    const measured = {...lengths[question-1], ...aliases[question-1]}
+    const expected = shown.filter(edge => Object.hasOwn(measured,edge)).map(edge => [edge, measured[edge]])
+    const labels = await pole.locator('[data-length-for]').evaluateAll(nodes => nodes.map(node =>
+      [node.dataset.lengthFor, Number(node.textContent.trim())]).sort(([a],[b]) => a.localeCompare(b,'en')))
+    assert.deepEqual(Object.fromEntries(labels),Object.fromEntries(expected))
+    assert.equal(labels.length,expected.length)
     assert.equal(await control('undo').isEnabled(), history.length > 0)
     assert.equal(await control('clear').isEnabled(), editable.length > 0)
     assert.deepEqual(await fixed.evaluateAll(nodes => nodes.map(node => node.outerHTML)), originalFixed)
@@ -260,16 +268,18 @@ async function checkOverlap(page, touch, control) {
       return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2}
     })
     let fallback = null
-    for (const center of ownPoints.filter((_, i) => i % 4 === 0)) {
-      for (const dx of [0,-2,2,-4,4]) {
-        const x = Math.round(center.x + dx), y = Math.round(center.y)
-        const nearest = points => Math.min(...points.map(p => Math.hypot(p.x-x,p.y-y)))
-        const own = nearest(ownPoints), competitor = nearest(otherPoints)
-        if (competitor > 21 || competitor - own < 5 || nearest(terminals) <= 12) continue
-        const elements = document.elementsFromPoint(x, y)
-        if (!elements.includes(path) || !elements.includes(other)) continue
-        if (elements[0] === other) return {x,y}
-        fallback ??= {x,y}
+    for (const center of ownPoints.filter((_, i) => i % 10 === 0)) {
+      for (const dx of [0,-4,4,-8,8,-12,12]) {
+        for (const dy of [0,-4,4,-8,8,-12,12]) {
+          const x = Math.round(center.x + dx), y = Math.round(center.y + dy)
+          const nearest = points => Math.min(...points.map(p => Math.hypot(p.x-x,p.y-y)))
+          const own = nearest(ownPoints), competitor = nearest(otherPoints)
+          if (competitor > 21 || competitor - own < 4 || nearest(terminals) - own < 3) continue
+          const elements = document.elementsFromPoint(x, y)
+          if (!elements.includes(path) || elements[0]?.matches('.node-hit')) continue
+          if (elements[0] === other) return {x,y}
+          if (elements[0] === path) fallback ??= {x,y}
+        }
       }
     }
     if (fallback) return fallback
