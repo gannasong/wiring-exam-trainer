@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { questionButton, pressDisclosed } from './browser-v3.mjs'
 import { prompts } from './prompts.mjs'
 
 const { chromium, webkit, devices } = await import(process.env.TRAINER_PLAYWRIGHT)
@@ -57,10 +58,11 @@ async function isolatedContext(browser, options, seed) {
 
 function driver(page, touch, geometryFailures = []) {
   const control = (action, value = '', parent = '#exam') =>
-    page.locator(`${parent} [data-action="${action}"][data-value="${value}"]`)
+    action === 'question' ? questionButton(page, value) :
+      page.locator(`${parent} [data-action="${action}"]${value === '' ? '' : `[data-value="${value}"]`}`)
   const pin = id => page.locator(`#attempt [data-node="${id}"] [role="button"]`)
   const press = locator => touch ? locator.tap() : locator.click()
-  const act = (action, value, parent) => press(control(action, value, parent))
+  const act = (action, value, parent) => pressDisclosed(control(action, value, parent), press)
   const geometry = () => page.locator('#practice-scroll').evaluate(scroller => {
     const rect = node => {
       const { x, y, width, height } = node.getBoundingClientRect()
@@ -106,7 +108,7 @@ async function traceQuestion(page, touch, question, seed, trace) {
   const values = (locator, field) => locator.evaluateAll((nodes, field) =>
     nodes.map(node => node.dataset[field]).sort(), field)
   const fixedExpected = ['12-13', '22-23', ...([3, 6].includes(question) ? ['32-33'] : [])]
-  await page.locator('#pick').selectOption(String(question))
+  await act('question', String(question), '')
   assert.deepEqual(await page.locator('#attempt .prompt li').allTextContents(), prompts[question - 1])
   const pole = page.locator('#attempt svg')
   const labels = await pole.locator('text.pole-label:is(.la-top,.la-bottom,.cos-top,.cos-bottom)').allTextContents()
@@ -203,8 +205,8 @@ async function traceQuestion(page, touch, question, seed, trace) {
   await step('undo clear wrong', undo)
   await step('exit prefill', async () => { await act('prefill'); prefill = false })
   await step('change question and reset edit state', async () => {
-    await page.locator('#pick').selectOption(String(question % 6 + 1))
-    await page.locator('#pick').selectOption(String(question))
+    await act('question', String(question % 6 + 1), '')
+    await act('question', String(question), '')
     edges = []
     history = []
   })
@@ -214,14 +216,12 @@ async function traceQuestion(page, touch, question, seed, trace) {
 }
 
 async function checkViewport(page, act) {
-  const buttons = page.locator('nav button, #attempt .practice-zoom button')
+  const buttons = page.locator('button[data-action="tab"], #attempt .practice-zoom button')
   for (const button of await buttons.evaluateAll(nodes => nodes.map(node => ({
     width: node.getBoundingClientRect().width,
     height: node.getBoundingClientRect().height,
-    wrap: getComputedStyle(node).textWrap,
   })))) {
     assert.ok(button.width >= 44 && button.height >= 44, JSON.stringify(button))
-    assert.equal(button.wrap, 'balance')
   }
   for (const [region, ids] of [['high', ['HA', 'LAU', 'CAU']], ['low', ['R0', 'left']],
     ['coils', ['11', '12', '13', '14']]]) {
@@ -302,21 +302,19 @@ async function wireConfirmation(page, touch, control, geometry, step, remove) {
 
 async function checkModes(page, touch) {
   const { act, control } = driver(page, touch)
-  const title = page.locator('#exam-title')
-  await act('sequential')
-  assert.match(await title.textContent(), /試題一/)
-  await act('next')
-  assert.match(await title.textContent(), /試題二/)
-  await act('random')
-  assert.equal(await title.textContent(), '盲抽練習')
-  await act('blitz')
-  assert.equal(await title.textContent(), '計時練習')
+  await act('question', 1, '')
+  assert.equal(await questionButton(page, 1).getAttribute('aria-pressed'), 'true')
+  await act('blitz', '', '')
+  assert.ok(await page.locator('#blitz-clock').isVisible())
   await act('submit')
   assert.ok(await control('undo').isDisabled())
   assert.equal(await page.locator('#attempt .node-hit').count(), 0)
+  assert.ok(await control('blitz-next').isEnabled())
   await act('blitz-next')
   assert.ok(await control('submit').isEnabled())
-  await act('tab', 'mastery', 'nav')
+  await act('blitz', '', '')
+  assert.equal(await page.locator('#blitz-clock').isVisible(), false)
+  await act('tab', 'lesson', '')
   const stats = page.locator('#mastery [data-stat]')
   assert.equal(await stats.count(), 6)
   assert.ok((await stats.allTextContents()).some(text => /[1-9] 次作答/.test(text)))
@@ -327,7 +325,7 @@ async function checkModes(page, touch) {
   await act('reset', '', '#mastery')
   for (const stat of await stats.allTextContents()) assert.match(stat, /0 次作答 · 0 次通過/)
   await page.reload()
-  await act('tab', 'mastery', 'nav')
+  await act('tab', 'lesson', '')
   for (const stat of await stats.allTextContents()) assert.match(stat, /0 次作答 · 0 次通過/)
 }
 

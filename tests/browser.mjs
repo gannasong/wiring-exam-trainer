@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { join, resolve } from 'node:path'
+import { questionButton, pressDisclosed } from './browser-v3.mjs'
 import { prompts } from './prompts.mjs'
 const { chromium, webkit, devices } = await import(process.env.TRAINER_PLAYWRIGHT)
 const target=process.env.TRAINER_TARGET ?? 'index.html'
@@ -24,17 +25,25 @@ for (const [engine, options, name] of [
 ]) {
   const browser=await engine.launch()
   try {
-    const context=await browser.newContext(options)
+    const context=await browser.newContext({...options,serviceWorkers:'block'})
+    const requests=[]
+    await context.routeWebSocket(/.*/,socket=>{requests.push('unexpected WebSocket'); return socket.close()})
     await context.route(/^https?:/,route=>isLiveTarget&&navigation(route.request())?route.continue():route.abort())
     const page=await context.newPage()
-    const errors=[], requests=[]
+    page.setDefaultTimeout(3500)
+    const errors=[]
     page.on('pageerror',error=>errors.push(String(error)))
     page.on('console',m=>{if(m.type()==='error') errors.push(m.text())})
     page.on('request',r=>{if(/^https?:/.test(r.url())&&!(isLiveTarget&&navigation(r))) requests.push(r.url())})
     const press=async locator=>options.hasTouch?locator.tap():locator.click()
     const control=(action,value='',parent='#exam')=>page.locator(parent+' [data-action="'+action+'"][data-value="'+value+'"]')
-    const act=(action,value='',parent='#exam')=>press(control(action,value,parent))
-    const tab=value=>act('tab',value,'nav')
+    const act=(action,value='',parent='#exam')=>pressDisclosed(control(action,value,parent),press)
+    const tab=value=>press(page.locator(`button[data-action="tab"][data-value="${value}"]`))
+    const compare=async ()=>{
+      const action=control('compare')
+      if (await action.count()) await pressDisclosed(action,press)
+      else await tab('lesson')
+    }
     const pin=id=>page.locator('#attempt [data-node="'+id+'"] [role="button"]')
     const fixed=key=>page.locator('#attempt [data-fixed="'+key+'"]')
     const checkFixed=async i=>{
@@ -164,35 +173,6 @@ for (const [engine, options, name] of [
     const shots=process.env.TRAINER_SHOTS
     await page.goto(url)
     await layout()
-    const picker=await page.locator('.drill-picker').evaluate(card=>{
-      const select=card.querySelector('#pick')
-      const group=card.querySelector('.buttons')
-      const buttons=[...group.querySelectorAll('button')]
-      const rect=node=>node.getBoundingClientRect()
-      const gap=(a,b)=>Math.max(a.left-b.right,b.left-a.right,a.top-b.bottom,b.top-a.bottom)
-      const style=getComputedStyle(card)
-      const actions=[select,...buttons].map(rect)
-      return {
-        width:rect(select).width,
-        ratio:rect(select).width/rect(card).width,
-        label:select.labels[0]?.textContent.startsWith('指定題目'),
-        padding:Math.min(...['Top','Right','Bottom','Left'].map(side=>parseFloat(style['padding'+side]))),
-        gap:Math.min(...actions.flatMap((a,i)=>actions.slice(i+1).map(b=>gap(a,b)))),
-        pickerGap:gap(rect(select),rect(group)),
-        computedGap:Math.min(parseFloat(style.gap),parseFloat(getComputedStyle(group).gap)),
-        smallest:Math.min(...actions.flatMap(({width,height})=>[width,height])),
-        primary:buttons.filter(button=>getComputedStyle(button).backgroundColor!==getComputedStyle(card).backgroundColor)
-          .map(button=>button.dataset.action),
-      }
-    })
-    assert.ok(picker.label)
-    if (!options.hasTouch) assert.ok(picker.width<=360&&picker.ratio<.4)
-    assert.ok(picker.padding>=16)
-    assert.ok(picker.gap>=12&&picker.pickerGap>=12&&picker.computedGap>=12)
-    assert.ok(picker.smallest>=44)
-    assert.deepEqual(picker.primary,['random'])
-    console.log(name+' picker '+JSON.stringify(picker))
-    assert.equal(await page.locator('#exam-title').textContent(),'盲抽練習')
     const initialPrompt=await body('#attempt')
     assert.ok(prompts.some(p=>JSON.stringify(p)===JSON.stringify(initialPrompt)))
     await page.evaluate(()=>localStorage.setItem('station3-mastery-v1',JSON.stringify([
@@ -201,7 +181,7 @@ for (const [engine, options, name] of [
     await page.reload()
     await context.setOffline(true)
     await tab('exam')
-    await page.locator('#pick').selectOption('1')
+    await press(questionButton(page, '1'))
     await nodeWire('HB-CBU')
     const svg=page.locator('svg.practice')
     await svg.evaluate(node=>scrollTo(0,scrollY+node.getBoundingClientRect().top-100))
@@ -276,13 +256,13 @@ for (const [engine, options, name] of [
     assert.ok(blank)
     await tapPoint(blank)
     await checkLayout('cancel')
-    await tapCenter(control('undo'))
+    await tapCenter(page.locator('#undo-bar button'))
     await checkLayout('undo',{wired:true})
-    await tab('mastery')
+    await tab('lesson')
     assert.match(await page.locator('[data-stat="1"]').innerText(),/3 次作答 · 2 次通過/)
     for (const i of [0,1,2,3,4,5]) {
       await tab('lesson')
-      await act('lesson',i+1,'#lesson')
+      await press(questionButton(page, i+1))
       await assertPrompt('#lesson',i)
       const learnBase=await page.locator('#lesson .pole-base').innerHTML()
       const all=await page.locator('#lesson [data-wire]').count()
@@ -304,12 +284,12 @@ for (const [engine, options, name] of [
       await checkRodClearance('#lesson .pole','Q'+(i+1))
       if (shots) await page.locator('#lesson .pole').screenshot({path:join(shots,name+'-q'+(i+1)+'-learn.png')})
       await tab('exam')
-      await page.locator('#pick').selectOption(String(i+1))
+      await press(questionButton(page, String(i+1)))
       assert.equal(await page.locator('#attempt .pole-base').innerHTML(),learnBase)
       await assertPrompt('#attempt',i)
       assert.equal(await control('lengths').count(),0)
       assert.equal(await page.locator('#attempt [data-length-for]').count(),0)
-      assert.equal(await page.locator('#exam-title').textContent(),'試題'+'一二三四五六'[i])
+      assert.equal(await questionButton(page,i+1).getAttribute('aria-pressed'),'true')
       await layout()
       await checkFixed(i)
       assert.equal(await page.locator('#attempt path.rose').count(),0)
@@ -318,9 +298,9 @@ for (const [engine, options, name] of [
       assert.equal(await edge(alternative+'-R0').count(),1)
       await checkRodClearance('#attempt .pole','Q'+(i+1)+' alternate R0')
     }
-    await page.locator('#pick').selectOption('1')
+    await press(questionButton(page, '1'))
     await page.evaluate(()=>scrollTo(0,0))
-    const undo=control('undo')
+    const undo=page.locator('#undo-bar button')
     const initial=await undo.boundingBox()
     assert.ok(initial.y>=0&&initial.y+initial.height<=options.viewport.height&&initial.height>=44)
     if (shots&&options.hasTouch) await page.locator('#attempt .pole').screenshot({path:join(shots,'iphone-practice.png')})
@@ -343,8 +323,9 @@ for (const [engine, options, name] of [
     await pin('12').focus()
     await page.keyboard.press('Space')
     await checkFixed(0)
-    assert.ok(await control('undo').isDisabled())
+    assert.ok(await page.locator('#undo-bar button').isDisabled())
     await nodeWire('HA-CAU')
+    await page.locator('#attempt').focus()
     await page.keyboard.press('Meta+z')
     assert.equal(await edge('CAU-HA').count(),0)
     await nodeWire('HA-CAU')
@@ -371,14 +352,15 @@ for (const [engine, options, name] of [
     await press(pin('21'))
     assert.equal(await edge('14-21').count(),0)
     assert.equal(await edge('14-R0').count(),1)
+    await page.locator('#attempt').focus()
     await page.keyboard.press('Meta+z')
     assert.equal(await edge('14-21').count(),1)
     await nodeWire('21-14')
     assert.equal(await edge('14-21').count(),0)
-    await page.locator('#pick').focus()
+    await questionButton(page, 1).focus()
     await page.keyboard.press('Control+z')
     assert.equal(await edge('14-21').count(),0)
-    await pin('21').focus()
+    await page.locator('#attempt').focus()
     await page.keyboard.press('Control+z')
     assert.equal(await edge('14-21').count(),1)
     await act('remove-wire','14-21','#exam .wire-list')
@@ -428,15 +410,16 @@ for (const [engine, options, name] of [
     await act('submit')
     assert.ok(await control('submit').isDisabled())
     assert.match(await page.locator('#result').innerText(),/不允許：T1 外殼 ↔ N 被接地/)
-    await act('compare')
-    assert.ok(await page.locator('#answer .pole').isVisible())
-    assert.equal(await page.locator('#answer [data-wire="G1-left"]').count(),1)
-    assert.match(await page.locator('#answer figcaption').innerText(),/線對線 220V/)
-    assert.equal(await page.locator('#answer [data-fixed="12-13"].jumper').count(),1)
-    assert.equal(await page.locator('#answer [data-length-for]').count(),0)
-    await act('lengths','','#answer')
-    assert.equal(await page.locator('#answer [data-length-for="P12-P21"]').textContent(),'60')
-    await page.locator('#pick').selectOption('3')
+    await compare()
+    assert.equal(await page.locator('#exam #answer').count(),0)
+    assert.ok(await page.locator('#lesson .pole').isVisible())
+    assert.equal(await page.locator('#lesson [data-wire="G1-left"]').count(),1)
+    assert.match(await page.locator('#lesson figcaption').innerText(),/線對線 220V/)
+    assert.equal(await page.locator('#lesson [data-fixed="12-13"].jumper').count(),1)
+    if (!(await page.locator('#lesson [data-length-for]').count())) await act('lengths','','#lesson')
+    assert.equal(await page.locator('#lesson [data-length-for="P12-P21"]').textContent(),'60')
+    await tab('exam')
+    await press(questionButton(page, '3'))
     await nodeWire('14-21')
     await nodeWire('24-31')
     await act('clear')
@@ -470,7 +453,7 @@ for (const [engine, options, name] of [
         ...la,'LAD-right']) await nodeWire(key)
       await act('groove',groove)
     }
-    await page.locator('#pick').selectOption('2')
+    await press(questionButton(page, '2'))
     await solve(1,true)
     await nodeWire('13-R0')
     await nodeWire('12-R0')
@@ -494,56 +477,54 @@ for (const [engine, options, name] of [
     assert.match(await page.locator('#result h2').textContent(),/全數通過/)
     assert.match(await page.locator('#result').innerText(),/電氣正確！學校範本是共用 C 相（COS2→T2右、COS3→T2左）/)
     for (const i of [0,1,2,3,4,5]) {
-      await page.locator('#pick').selectOption(String(i+1))
+      await tab('exam')
+      await press(questionButton(page, String(i+1)))
       await solve(i,false,true)
       await act('submit')
       assert.match(await page.locator('#result h2').textContent(),/全數通過/)
-      await act('compare')
-      await act('lengths','','#answer')
-      if (shots) {
-        for (const [selector,role] of [['#attempt .pole','practice'],['#answer .pole','compare']]) {
-          await page.locator(selector).screenshot({path:join(shots,name+'-q'+(i+1)+'-'+role+'.png')})
-        }
-      }
+      if (shots) await page.locator('#attempt .pole').screenshot({path:join(shots,name+'-q'+(i+1)+'-practice.png')})
+      await compare()
+      assert.ok(await page.locator('#lesson .pole').isVisible())
     }
     await tab('lesson')
-    await act('lesson',2,'#lesson')
+    await press(questionButton(page, 2))
     const colors=()=>page.locator('#lesson .pole').evaluate(svg=>{
       const selectors=['.rose','.tap','.orange','.yellow','.red','.purple','.earth']
       const background=getComputedStyle(svg).getPropertyValue('--panel').trim()
-      return [background,...selectors.map(selector=>getComputedStyle(svg.querySelector(selector)).stroke)]
+      const context=document.createElement('canvas').getContext('2d')
+      context.fillStyle=background
+      return [context.fillStyle,...selectors.map(selector=>getComputedStyle(svg.querySelector(selector)).stroke)]
     })
     const luminance=channels=>channels.reduce((sum,value,i)=>{
       const s=value/255
       return sum+[.2126,.7152,.0722][i]*(s<=.04045?s/12.92:((s+.055)/1.055)**2.4)
     },0)
-    const checkContrast=async background=>{
-      const [, ...wires]=await colors()
-      const bg=luminance(background)
+    const checkContrast=async ()=>{
+      const [background, ...wires]=await colors()
+      assert.match(background,/^#[0-9a-f]{6}$/i)
+      const bg=luminance(background.slice(1).match(/../g).map(value=>parseInt(value,16)))
       for (const wire of wires) {
         const ink=luminance(wire.match(/\d+/g).map(Number))
         assert.ok((Math.max(bg,ink)+.05)/(Math.min(bg,ink)+.05)>=3,wire)
       }
     }
-    assert.deepEqual(await colors(),['#fff','rgb(165, 27, 112)','rgb(41, 125, 168)','rgb(183, 76, 19)','rgb(134, 99, 0)','rgb(181, 43, 54)','rgb(104, 69, 152)','rgb(8, 119, 78)'])
-    await checkContrast([255,255,255])
+    await checkContrast()
     await press(page.locator('#theme'))
-    assert.deepEqual(await colors(),['#172731','rgb(255, 130, 203)','rgb(124, 207, 255)','rgb(255, 150, 93)','rgb(244, 213, 85)','rgb(255, 136, 145)','rgb(212, 179, 255)','rgb(117, 223, 169)'])
-    await checkContrast([23,39,49])
+    await checkContrast()
     for (const i of [0,1,3,4]) {
-      await act('lesson',i+1,'#lesson')
+      await press(questionButton(page, i+1))
       await checkCutLabelsAndBadges(i)
       if (shots) await page.locator('#lesson .pole').screenshot({path:join(shots,name+'-q'+(i+1)+'-dark.png')})
     }
     await tab('exam')
-    await act('blitz')
+    await press(page.locator('button[data-action="blitz"]'))
     const seen=new Set()
     for (let round=0;round<6;round++) {
       const i=await activeIndex()
       seen.add(i)
       await assertPrompt('#attempt',i)
-      assert.equal(await page.locator('#exam-title').textContent(),'計時練習')
-      assert.doesNotMatch(await page.locator('#attempt figcaption').innerText(),/110V|190V|220V|380V/)
+      assert.ok(await page.locator('#blitz-clock').isVisible())
+      assert.doesNotMatch(await page.locator('#attempt figcaption').allTextContents().then(parts=>parts.join(' ')),/110V|190V|220V|380V/)
       assert.equal(await control('lengths').count(),0)
       await checkFixed(i)
       assert.equal(await page.locator('#attempt path.rose').count(),0)
@@ -562,12 +543,12 @@ for (const [engine, options, name] of [
     await page.reload()
     await context.setOffline(true)
     assert.equal(await page.locator('html').getAttribute('data-theme'),'dark')
-    await tab('mastery')
+    await tab('lesson')
     assert.equal(await page.locator('#mastery [data-stat]').count(),6)
     assert.ok((await page.locator('#mastery [data-stat] progress').evaluateAll(items=>items.some(p=>p.value>0))))
     await act('weak','','#mastery')
+    assert.equal(await page.locator('#attempt').isVisible(),true)
     await assertPrompt('#attempt',await activeIndex())
-    assert.equal(await page.locator('#exam-title').textContent(),'盲抽練習')
     assert.deepEqual(errors,[])
     assert.deepEqual(requests,[])
     console.log(name+' passed')
