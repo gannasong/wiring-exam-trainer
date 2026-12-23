@@ -49,7 +49,12 @@ export async function checkLengthLayout(svg, description) {
       }
       for (const glyph of [...glyphs,...busRails]) {
         const g = glyph.getBoundingClientRect()
-        if (overlaps(box,[g.left,g.top-.5,g.right,g.bottom+.5])) {
+        const style = getComputedStyle(glyph)
+        const matrix = glyph.getScreenCTM()
+        const scale = style.vectorEffect === 'non-scaling-stroke'
+          ? 1 : Math.max(Math.hypot(matrix.a,matrix.b),Math.hypot(matrix.c,matrix.d))
+        const radius = style.stroke === 'none' ? 0 : parseFloat(style.strokeWidth) * scale / 2
+        if (overlaps(box,[g.left-radius,g.top-radius,g.right+radius,g.bottom+radius])) {
           issues.push('glyph '+(glyph.closest('[data-node]')?.dataset.node || glyph.getAttribute('data-sleeve') || 'bus rail'))
         }
       }
