@@ -1,3 +1,4 @@
+import { lengths as measuredLengths } from './lengths.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
@@ -97,11 +98,7 @@ for (const [index, fixture] of fixtures.entries()) {
     assert.deepEqual(Array.from(scene.fixed, ([key])=>key).sort(),fixed.slice().sort())
     assert.deepEqual(Array.from(scene.high).sort(),high.slice().sort())
     assert.deepEqual(Array.from(scene.solution).sort(),solution.slice().sort())
-    const lengths = { 'CAU-HA':170,'CCU-HC':100,
-      ...(phaseString==='ABC'?{'CBU-HB':80,'LAD-LBD':160,'LBD-LCD':70}:{'LAD-LCD':180}),
-      ...(primary==='vv'?{'CAD-P11':90,'P12-P21':60,'CCD-P21':120,'CBD-P22':80}:
-        primary==='open'?{'CAD-P11':120,'CCD-P21':120}:{}) }
-    assert.deepEqual(plain(scene.lengths),lengths)
+    assert.deepEqual(plain(scene.lengths), measuredLengths[index])
     assert.deepEqual(plain(model.rowCandidates[index]).map(row=>row.join(',')).sort(),
       rowsOfEdges.map(row=>row.join(',')).sort())
   })

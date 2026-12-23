@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict'
+
+export async function checkLengthLayout(svg, description) {
+  const failures = await svg.evaluate(root => {
+    const context = document.createElement('canvas').getContext('2d')
+    const rect = root.getBoundingClientRect()
+    const bounds = [Math.max(0, rect.left), rect.top, Math.min(innerWidth, rect.right), rect.bottom]
+    const boxes = [...root.querySelectorAll('text')].flatMap(node => {
+      if (!node.textContent.trim()) return []
+      const style = getComputedStyle(node)
+      context.font = [style.fontWeight, style.fontSize, style.fontFamily].join(' ')
+      context.textAlign = {start:'left',middle:'center',end:'right'}[style.textAnchor]
+      const metrics = context.measureText(node.textContent)
+      const x = node.x.baseVal.getItem(0).value
+      const y = node.y.baseVal.getItem(0).value
+      const halo = style.stroke === 'none' ? 0 : parseFloat(style.strokeWidth) / 2
+      const matrix = node.getScreenCTM()
+      const points = [
+        new DOMPoint(x - metrics.actualBoundingBoxLeft - halo, y - metrics.actualBoundingBoxAscent - halo),
+        new DOMPoint(x + metrics.actualBoundingBoxRight + halo, y + metrics.actualBoundingBoxDescent + halo),
+      ].map(point => point.matrixTransform(matrix))
+      return [{node, box:[points[0].x, points[0].y, points[1].x, points[1].y]}]
+    })
+    const luminance = color => {
+      context.fillStyle = color.trim()
+      const channels = context.fillStyle.slice(1).match(/../g).map(value => parseInt(value,16)/255)
+      return channels.reduce((sum, value, i) =>
+        sum + [.2126,.7152,.0722][i] * (value <= .04045 ? value / 12.92 : ((value + .055)/1.055)**2.4), 0)
+    }
+    const background = getComputedStyle(root).getPropertyValue('--panel')
+    const overlaps = ([l,t,r,b],[L,T,R,B]) => l < R && r > L && t < B && b > T
+    const circles = [...root.querySelectorAll('[data-node] circle:not(.connected-peer)')]
+    const busRails = [...root.querySelectorAll('.pole-base line')].filter(line =>
+      [604,638,672,706].includes(line.y1.baseVal.value) && line.y1.baseVal.value === line.y2.baseVal.value)
+    return boxes.filter(({node}) => node.hasAttribute('data-length-for')).flatMap(({node,box}) => {
+      const id = node.dataset.lengthFor
+      const issues = []
+      const [l,t,r,b] = box
+      if (l < bounds[0] || t < bounds[1] || r > bounds[2] || b > bounds[3]) issues.push('clipped')
+      const style = getComputedStyle(node)
+      const a = luminance(style.fill), c = luminance(background)
+      if (style.visibility !== 'visible' || Number(style.opacity) < 1 ||
+          !((Math.max(a,c)+.05)/(Math.min(a,c)+.05) >= 4.5)) issues.push('contrast or visibility')
+      for (const other of boxes) {
+        if (node !== other.node && overlaps(box,other.box)) {
+          issues.push('text '+(other.node.dataset.lengthFor || other.node.textContent))
+        }
+      }
+      for (const glyph of [...circles,...busRails]) {
+        const g = glyph.getBoundingClientRect()
+        if (overlaps(box,[g.left,g.top-.5,g.right,g.bottom+.5])) {
+          issues.push('glyph '+(glyph.closest('[data-node]')?.dataset.node || 'bus rail'))
+        }
+      }
+      return issues.length ? [{id,issues}] : []
+    })
+  })
+  assert.deepEqual(failures, [], description)
+}

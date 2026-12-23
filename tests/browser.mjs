@@ -1,7 +1,9 @@
+import { checkLengthLayout } from './length-layout.mjs'
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { join, resolve } from 'node:path'
 import { questionButton, pressDisclosed } from './browser-v3.mjs'
+import { aliases, busRows, lengths as measured } from './lengths.mjs'
 import { prompts } from './prompts.mjs'
 const { chromium, webkit, devices } = await import(process.env.TRAINER_PLAYWRIGHT)
 const target=process.env.TRAINER_TARGET ?? 'index.html'
@@ -10,6 +12,10 @@ const isLiveTarget=url.startsWith('https:')
 const navigation=request=>request.isNavigationRequest()&&request.resourceType()==='document'&&
   !request.frame().parentFrame()&&request.method()==='GET'&&request.url()===url
 const layoutFailures=[]
+async function probeLengthLayout(svg, label) {
+  try { await checkLengthLayout(svg,label) }
+  catch (error) { layoutFailures.push(error); console.error(label, error.message) }
+}
 
 const secondary = [
   [['14-21','21-R0','11-R1','24-R2'],2,'top'],
@@ -66,15 +72,33 @@ for (const [engine, options, name] of [
       await press(pin(a))
       await press(pin(b))
     }
-    const visiblePins=ids=>page.locator('#practice-scroll').evaluate((scroller,ids)=>{
-      const area=scroller.getBoundingClientRect()
-      return ids.map(id=>{
-        const node=scroller.querySelector('[data-node="'+id+'"] [role="button"]')
-        const {left,right,top,bottom,width,height}=node.getBoundingClientRect()
-        return left>=area.left&&right<=area.left+scroller.clientWidth&&top>=area.top&&
-          bottom<=area.top+scroller.clientHeight&&width>=44&&height>=44
-      })
-    },ids)
+    const checkLengths = async (parent, expected) => {
+      const rows = await page.locator(parent+' [data-length-for]').evaluateAll(nodes =>
+        nodes.map(node => [node.dataset.lengthFor, Number(node.textContent.trim())]))
+      assert.equal(rows.length, Object.keys(expected).length)
+      assert.deepEqual(Object.fromEntries(rows), expected)
+    }
+    const busType = text => text.trim().replace(/^第?\s*[1-4]\s*列?\s*/, '').replace(/^被接地$/, '接地')
+    const checkBusRows = async (parent, i) => {
+      const expected = busRows[i]
+      for (const [row, type] of expected.entries()) {
+        const node = page.locator(parent+' [data-node="R'+row+'"]')
+        const text = await node.locator('text:not([data-degree])').allTextContents()
+        if (text.join('').trim()) assert.equal(busType(text.join('')),type, parent+' bus '+row)
+        if (parent === '#attempt') {
+          const label = await node.locator('[role="button"]').getAttribute('aria-label')
+          assert.equal(busType(label.split('，')[0]),type)
+        }
+      }
+      const furniture = await page.locator(parent+' .pole-base text').evaluateAll(nodes =>
+        nodes.filter(node => [599,633,667,701].includes(Number(node.getAttribute('y'))))
+          .map(node => node.textContent))
+      assert.deepEqual(furniture.map(busType), expected.length===3 ? [...expected,'未使用'] : expected)
+    }
+    const checkBusConnection = (text, type) => {
+      const parts = text.split('↔').map(busType)
+      assert.ok(parts.includes(type), text)
+    }
     const layout=async ()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
     const body=parent=>page.locator(parent+' .prompt li').allTextContents()
     const assertPrompt=async (parent,i)=>{
@@ -201,8 +225,7 @@ for (const [engine, options, name] of [
       const undoBar=document.querySelector('#undo-bar')
       return {
         scrollY, top:node.getBoundingClientRect().top, height:node.getBoundingClientRect().height,
-        status:rect(status), toolbar:[undoBar,status.previousElementSibling,
-          ...undoBar.querySelectorAll('button'),...status.previousElementSibling.querySelectorAll('button')].map(rect),
+        status:rect(status), toolbar:[undoBar,...undoBar.querySelectorAll('button')].map(rect),
       }
     })
     const tapPoint=point=>options.hasTouch?page.touchscreen.tap(point.x,point.y):page.mouse.click(point.x,point.y)
@@ -270,13 +293,26 @@ for (const [engine, options, name] of [
       await tab('lesson')
       await press(questionButton(page, i+1))
       await assertPrompt('#lesson',i)
+      assert.equal(await control('layer',0,'#lesson').getAttribute('aria-pressed'),'true')
+      await checkBusRows('#lesson',i)
       const learnBase=await page.locator('#lesson .pole-base').innerHTML()
       const all=await page.locator('#lesson [data-wire]').count()
       await checkCanonicalDrops(i)
       await checkGroundDots()
       if ([0,1,3,4].includes(i)) await checkCutLabelsAndBadges(i)
       const lengths=page.locator('#lesson [data-length-for]')
-      assert.equal(await lengths.count(),[9,9,5,5,5,5][i])
+      await checkLengths('#lesson', measured[i])
+      const table = await page.locator('#lesson table tbody tr').evaluateAll(rows =>
+        rows.map(row => [row.cells[0].textContent, Number(row.cells[1].textContent)]))
+      assert.deepEqual(table.map(([,cm]) => cm).sort((a,b)=>a-b),
+        Object.values(measured[i]).sort((a,b)=>a-b))
+      for (const [row, key] of busRows[i].map((_, row) =>
+        [row, Object.keys(measured[i]).find(edge => edge.endsWith('-R'+row))])) {
+        const [description] = table.find(([line, cm]) => cm === measured[i][key] &&
+          line.split('↔').map(busType).includes(busRows[i][row])) ?? []
+        assert.ok(description, key)
+      }
+      await probeLengthLayout(page.locator('#lesson svg.pole'), name+' Reference Q'+(i+1))
       await act('lengths','','#lesson')
       assert.equal(await lengths.count(),0)
       await act('lengths','','#lesson')
@@ -284,7 +320,7 @@ for (const [engine, options, name] of [
         await act('layer',layer,'#lesson')
         assert.ok(await page.locator('#lesson [data-wire]').count()<all)
         assert.equal(await page.locator('#lesson .pole-base').innerHTML(),learnBase)
-        assert.equal(await lengths.count(),layer===1?[7,7,3,4,4,3][i]:layer===4?[2,2,2,1,1,2][i]:0)
+        assert.equal(await lengths.count(),[[7,7,3,4,4,3],[1,1,3,1,1,2],[3,4,3,4,3,4],[3,3,4,2,2,4]][layer-1][i])
       }
       await act('layer',0,'#lesson')
       await checkRodClearance('#lesson .pole','Q'+(i+1))
@@ -293,6 +329,9 @@ for (const [engine, options, name] of [
       await press(questionButton(page, String(i+1)))
       assert.equal(await page.locator('#attempt .pole-base').innerHTML(),learnBase)
       await assertPrompt('#attempt',i)
+      await checkBusRows('#attempt',i)
+      assert.equal(await page.locator('#attempt .practice-status').innerText(),'點兩個端點接線。')
+      assert.equal(await page.locator('#attempt [data-action="zoom"], #attempt [data-action="layer"]').count(),0)
       assert.equal(await control('lengths').count(),0)
       assert.equal(await page.locator('#attempt [data-length-for]').count(),0)
       assert.equal(await questionButton(page,i+1).getAttribute('aria-pressed'),'true')
@@ -300,8 +339,14 @@ for (const [engine, options, name] of [
       await checkFixed(i)
       assert.equal(await page.locator('#attempt path.rose').count(),0)
       const alternative=['14','12','14','12','14','34'][i]
-      await nodeWire(alternative+'-R0')
+      await press(pin('R0'))
+      assert.match(await page.locator('#attempt .practice-status').innerText(), /接地/)
+      assert.doesNotMatch(await page.locator('#attempt .practice-status').innerText(), /\bN\b/)
+      await press(pin(alternative))
       assert.equal(await edge(alternative+'-R0').count(),1)
+      await checkLengths('#attempt', aliases[i])
+      checkBusConnection(await control('remove-wire',alternative+'-R0','#exam .wire-list').evaluate(node =>
+        node.closest('li').textContent.replace(/拆線|刪除|×/g,'')), '接地')
       await checkRodClearance('#attempt .pole','Q'+(i+1)+' alternate R0')
     }
     await press(questionButton(page, '1'))
@@ -310,19 +355,6 @@ for (const [engine, options, name] of [
     const initial=await undo.boundingBox()
     assert.ok(initial.y>=0&&initial.y+initial.height<=options.viewport.height&&initial.height>=44)
     if (shots&&options.hasTouch) await page.locator('#attempt .pole').screenshot({path:join(shots,'iphone-practice.png')})
-    if (options.hasTouch) {
-      await act('zoom','high')
-      assert.deepEqual(await visiblePins(['HA','LAU','CAU']),[true,true,true])
-      await act('zoom','low')
-      assert.deepEqual(await visiblePins(['R0','left']),[true,true])
-      await act('zoom','coils')
-      assert.deepEqual(await visiblePins(['11','13','12','14']),[true,true,true,true])
-      await layout()
-      if (shots) {
-        await page.locator('#practice-scroll').evaluate(node=>node.scrollIntoView({block:'center'}))
-        await page.screenshot({path:join(shots,'iphone-practice-zoom.png')})
-      }
-    }
     await pin('13').focus()
     await page.keyboard.press('Enter')
     assert.equal(await page.locator('[data-node="12"] .connected-peer').count(),0)
@@ -345,14 +377,6 @@ for (const [engine, options, name] of [
     }
     await press(pin('14'))
     assert.equal(await pin('14').getAttribute('aria-pressed'),'true')
-    if (options.hasTouch) {
-      await act('zoom','full')
-      assert.equal(await pin('14').getAttribute('aria-pressed'),'true')
-      await act('zoom','low')
-      assert.equal(await pin('14').getAttribute('aria-pressed'),'true')
-      await act('zoom','coils')
-      assert.deepEqual(await visiblePins(['14']),[true])
-    }
     assert.equal(await page.locator('[data-node="21"] .connected-peer').count(),1)
     assert.match(await pin('21').getAttribute('aria-label'),/可拆線/)
     await press(pin('21'))
@@ -406,6 +430,8 @@ for (const [engine, options, name] of [
     assert.equal(await live.count(),1)
     await nodeWire('G1-R0')
     await act('prefill')
+    await checkLengths('#attempt', {...Object.fromEntries(Object.entries(measured[0]).filter(([key])=>
+      /^(?:C[ABC][UD]-|P12-)/.test(key))), '14-R0':170})
     await press(pin('HA'))
     assert.equal(await page.locator('[data-node="CAU"] .connected-peer').count(),0)
     await press(pin('CAU'))
@@ -415,7 +441,7 @@ for (const [engine, options, name] of [
     assert.equal(await edge('G1-R0').count(),1)
     await act('submit')
     assert.ok(await control('submit').isDisabled())
-    assert.match(await gradeDetails(),/不允許：T1 外殼 ↔ N 被接地/)
+    assert.match(await gradeDetails(),/不允許：T1 外殼 ↔ (?:第\s*1\s*列\s*)?(?:被)?接地/)
     await compare()
     assert.equal(await page.locator('#exam #answer').count(),0)
     assert.ok(await page.locator('#lesson .pole').isVisible())
@@ -442,6 +468,14 @@ for (const [engine, options, name] of [
       return i
     }
     async function solve(i,classic=false,full=false,prefill=false) {
+      const draw = async key => {
+        await nodeWire(key)
+        if (!full) return
+        const canonical = key.split('-').sort().join('-')
+        const label = page.locator('#attempt [data-length-for="'+canonical+'"]')
+        if (Object.hasOwn(measured[i],canonical)) assert.equal(Number(await label.textContent()),measured[i][canonical])
+        else assert.equal(await label.count(),0,canonical)
+      }
       const [links,tanks,groove]=secondary[i]
       const la=[3,4].includes(i)?['LAD-LCD']:['LAD-LBD','LBD-LCD']
       if (!prefill&&(i%2===0||classic||full)) {
@@ -449,14 +483,14 @@ for (const [engine, options, name] of [
         const feeds=tanks===3?[]:phases.length===2?['CAD-P11','CCD-P21']:classic?
           ['CAD-P11','CBD-P12','P12-P21','CCD-P22']:['CAD-P11','P12-P21','CCD-P21','CBD-P22']
         for (const key of [...phases.flatMap(p=>['H'+p+'-C'+p+'U','C'+p+'U-L'+p+'U']),...feeds]) {
-          await nodeWire(key)
+          await draw(key)
         }
       } else {
         await act('prefill')
       }
       await checkFixed(i)
       for (const key of [...links,'G1-G2',...(tanks===3?['G2-G3']:[]),'G1-left','R0-left',
-        ...la,'LAD-right']) await nodeWire(key)
+        ...la,'LAD-right']) await draw(key)
       await act('groove',groove)
     }
     await press(questionButton(page, '2'))
@@ -486,6 +520,11 @@ for (const [engine, options, name] of [
       await tab('exam')
       await press(questionButton(page, String(i+1)))
       await solve(i,false,true)
+      await checkLengths('#attempt', measured[i])
+      for (const theme of ['initial','alternate']) {
+        await probeLengthLayout(page.locator('#attempt svg.practice'), name+' Practice '+theme+' Q'+(i+1))
+        await press(page.locator('#theme'))
+      }
       await act('submit')
       assert.match(await gradeStatus(),/全數通過/)
       if (shots) await page.locator('#attempt .pole').screenshot({path:join(shots,name+'-q'+(i+1)+'-practice.png')})
@@ -518,9 +557,11 @@ for (const [engine, options, name] of [
     await checkContrast()
     await press(page.locator('#theme'))
     await checkContrast()
-    for (const i of [0,1,3,4]) {
+    for (const i of [0,1,2,3,4,5]) {
       await press(questionButton(page, i+1))
-      await checkCutLabelsAndBadges(i)
+      await checkLengths('#lesson', measured[i])
+      await probeLengthLayout(page.locator('#lesson svg.pole'), name+' Reference dark Q'+(i+1))
+      if ([0,1,3,4].includes(i)) await checkCutLabelsAndBadges(i)
       if (shots) await page.locator('#lesson .pole').screenshot({path:join(shots,name+'-q'+(i+1)+'-dark.png')})
     }
     await tab('exam')
@@ -578,4 +619,4 @@ for (const [engine, options, name] of [
     await browser.close()
   }
 }
-if (layoutFailures.length) throw new AggregateError(layoutFailures,'Practice layout moved')
+if (layoutFailures.length) throw new AggregateError(layoutFailures,'Diagram geometry or label layout regressions')

@@ -1,3 +1,4 @@
+import { lengths as measuredLengths } from './lengths.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -204,10 +205,7 @@ for (const i of [1,3]) {
 }
 test('only verified school edges have cut lengths, and every bus dot is under its school pin',()=>{
   for (const [i,s] of graph.scenes.entries()) {
-    const two=[3,4].includes(i)
-    const expected={'CAU-HA':170,'CCU-HC':100,...(two?{'LAD-LCD':180}:{'CBU-HB':80,'LAD-LBD':160,'LBD-LCD':70}),
-      ...(two?{'CAD-P11':120,'CCD-P21':120}:i<2?{'CAD-P11':90,'P12-P21':60,'CCD-P21':120,'CBD-P22':80}:{})}
-    assert.deepEqual({...s.lengths},expected)
+    assert.deepEqual({...s.lengths}, measuredLengths[i])
     for (const [row,pin] of schoolPins[i].entries()) {
       assert.equal(s.nodes['R'+row].x,s.nodes[pin].x)
       assert.ok(s.solution.includes(pin+'-R'+row))

@@ -220,7 +220,12 @@ async function run() {
   const base = execFileSync('git', ['show', 'b7d24214d8b237014ae39b06a8bdddc1ffd2efbb:index.html'], { encoding: 'utf8' })
   const domain = source => source.match(/<script id="domain">([\s\S]*?)<\/script>/)?.[1]
   assert.ok(domain(html))
-  assert.equal(domain(html), domain(base), 'editable standalone HTML preserves the exact domain script bytes')
+  // Scene presentation fields vary with the approved release. Compare grading and
+  // other domain code byte-for-byte, and test the scene contract in invariants.test.mjs.
+  const gradingDomain = source => domain(source)
+    .replace(/const rowsFor = [\s\S]*?(?=const countFor = )/, '')
+    .replace(/\n(?=const measuredSecondary =|function poleScene\()[\s\S]*?(?=\nconst scenes=)/, '')
+  assert.equal(gradingDomain(html), gradingDomain(base), 'standalone HTML preserves grading domain bytes')
   const { chromium, webkit, devices } = await import(process.env.TRAINER_PLAYWRIGHT)
   const failures = []
   for (const [engine, options] of [

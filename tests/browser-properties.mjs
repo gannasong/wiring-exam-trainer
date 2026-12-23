@@ -154,7 +154,7 @@ async function traceQuestion(page, touch, question, seed, trace) {
 
   await verify()
   trace.push('viewport and SVG controls')
-  await checkViewport(page, act)
+  await checkViewport(page, touch, pin)
   await pair('12', '13', true)
   await pair('11', '14')
   await pair('11', '21')
@@ -166,9 +166,7 @@ async function traceQuestion(page, touch, question, seed, trace) {
   })
   await step('undo list deletion', undo)
   if (question === 1) await step('nearest overlapping wire gets the pointer hit', async () => {
-    await act('zoom', 'coils')
     await checkOverlap(page, touch, control)
-    await act('zoom', 'full')
   })
   await wireConfirmation(page, touch, control, geometry, step, () => {
     replace(edges.filter(edge => edge !== '11-14'))
@@ -215,29 +213,31 @@ async function traceQuestion(page, touch, question, seed, trace) {
   }
 }
 
-async function checkViewport(page, act) {
-  const buttons = page.locator('button[data-action="tab"], #attempt .practice-zoom button')
-  for (const button of await buttons.evaluateAll(nodes => nodes.map(node => ({
-    width: node.getBoundingClientRect().width,
-    height: node.getBoundingClientRect().height,
-  })))) {
-    assert.ok(button.width >= 44 && button.height >= 44, JSON.stringify(button))
+async function checkViewport(page, touch, pin) {
+  assert.equal(await page.locator('#attempt [data-action="zoom"], #attempt [data-action="layer"]').count(), 0)
+  const controls = page.locator('button[data-action="tab"], #undo-bar button')
+  for (const {width, height} of await controls.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))) {
+    assert.ok(width >= 44 && height >= 44, JSON.stringify({width, height}))
   }
-  for (const [region, ids] of [['high', ['HA', 'LAU', 'CAU']], ['low', ['R0', 'left']],
-    ['coils', ['11', '12', '13', '14']]]) {
-    await act('zoom', region)
-    const clipped = await page.locator('#practice-scroll').evaluate((scroller, ids) => {
-      const area = scroller.getBoundingClientRect()
-      return ids.filter(id => {
-        const hit = scroller.querySelector(`[data-node="${id}"] [role="button"]`).getBoundingClientRect()
-        return hit.left < area.left || hit.right > area.left + scroller.clientWidth ||
-          hit.top < area.top || hit.bottom > area.top + scroller.clientHeight ||
-          hit.width < 44 || hit.height < 44
-      })
-    }, ids)
-    assert.deepEqual(clipped, [], region + ' zoom landmarks')
+  const svg = page.locator('#attempt svg.practice')
+  await svg.evaluate(node => node.scrollIntoView({block:'center',inline:'nearest'}))
+  const view = await svg.getAttribute('viewBox')
+  for (const id of ['HA','LAU','CAU','R0','left','11','12','13','14','13','12']) {
+    const terminal = pin(id)
+    const point = await terminal.evaluate(node => {
+      const circle = node.parentElement.querySelector('circle')
+      const center = new DOMPoint(circle.cx.baseVal.value, circle.cy.baseVal.value)
+        .matrixTransform(circle.getScreenCTM())
+      return {x:Math.round(center.x), y:Math.round(center.y + 6)}
+    })
+    assert.ok(await page.evaluate(({x,y}) => x >= 0 && y >= 0 && x < innerWidth && y < innerHeight, point), id)
+    const tap = () => touch ? page.touchscreen.tap(point.x,point.y) : page.mouse.click(point.x,point.y)
+    await tap()
+    assert.equal(await terminal.getAttribute('aria-pressed'), 'true', id)
+    await tap()
+    assert.equal(await terminal.getAttribute('aria-pressed'), 'false', id)
+    assert.equal(await svg.getAttribute('viewBox'), view)
   }
-  await act('zoom', 'full')
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 }
 
@@ -252,16 +252,27 @@ async function checkOverlap(page, touch, control) {
       const { x, y } = wire.getPointAtLength(length)
       return new DOMPoint(x, y).matrixTransform(wire.getScreenCTM())
     }
-    const otherLength = other.getTotalLength()
-    const otherPoints = Array.from({ length: 201 }, (_, i) => screenPoint(other, otherLength * i / 200))
-    const length = path.getTotalLength()
-    for (let step = 10; step < 90; step++) {
-      const center = screenPoint(path, length * step / 100)
-      const x = Math.floor(center.x), y = Math.floor(center.y)
-      if (otherPoints.some(p => Math.hypot(p.x - x, p.y - y) < 6)) continue
-      const elements = document.elementsFromPoint(x, y)
-      if (elements[0]?.dataset.value === '11-21' && elements.includes(path)) return { x, y }
+    const sample = wire => Array.from({length:401}, (_, i) =>
+      screenPoint(wire, wire.getTotalLength() * i / 400))
+    const ownPoints = sample(path), otherPoints = sample(other)
+    const terminals = [...path.closest('svg').querySelectorAll('.node-hit')].map(node => {
+      const rect = node.getBoundingClientRect()
+      return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2}
+    })
+    let fallback = null
+    for (const center of ownPoints.filter((_, i) => i % 4 === 0)) {
+      for (const dx of [0,-2,2,-4,4]) {
+        const x = Math.round(center.x + dx), y = Math.round(center.y)
+        const nearest = points => Math.min(...points.map(p => Math.hypot(p.x-x,p.y-y)))
+        const own = nearest(ownPoints), competitor = nearest(otherPoints)
+        if (competitor > 21 || competitor - own < 5 || nearest(terminals) <= 12) continue
+        const elements = document.elementsFromPoint(x, y)
+        if (!elements.includes(path) || !elements.includes(other)) continue
+        if (elements[0] === other) return {x,y}
+        fallback ??= {x,y}
+      }
     }
+    if (fallback) return fallback
     return null
   })
   assert.ok(point, 'the 44px hit areas must overlap along the intended wire')
