@@ -16,11 +16,14 @@ export async function checkLengthLayout(svg, description, allLabels = false) {
       const y = node.y.baseVal.getItem(0).value
       const halo = style.stroke === 'none' ? 0 : parseFloat(style.strokeWidth) / 2
       const matrix = node.getScreenCTM()
-      const points = [x - metrics.actualBoundingBoxLeft - halo, x + metrics.actualBoundingBoxRight + halo]
-        .flatMap(px => [y - metrics.actualBoundingBoxAscent - halo, y + metrics.actualBoundingBoxDescent + halo]
+      const project = padding => {
+        const points = [x - metrics.actualBoundingBoxLeft - padding, x + metrics.actualBoundingBoxRight + padding]
+          .flatMap(px => [y - metrics.actualBoundingBoxAscent - padding, y + metrics.actualBoundingBoxDescent + padding]
           .map(py => new DOMPoint(px, py).matrixTransform(matrix)))
-      return [{node, box:[Math.min(...points.map(p => p.x)), Math.min(...points.map(p => p.y)),
-        Math.max(...points.map(p => p.x)), Math.max(...points.map(p => p.y))]}]
+        return [Math.min(...points.map(p => p.x)), Math.min(...points.map(p => p.y)),
+          Math.max(...points.map(p => p.x)), Math.max(...points.map(p => p.y))]
+      }
+      return [{node, ink:project(0), box:project(halo)}]
     })
     const luminance = color => {
       context.fillStyle = color.trim()
@@ -34,7 +37,13 @@ export async function checkLengthLayout(svg, description, allLabels = false) {
       .filter(node => Number(getComputedStyle(node).opacity) > 0)
     const busRails = [...root.querySelectorAll('[data-bus-rail]')]
     if (busRails.length !== 4) throw new Error('Expected four bus rails in the diagram')
-    return boxes.filter(({node}) => allLabels || node.hasAttribute('data-length-for')).flatMap(({node,box}) => {
+    const intersectsGlyph = ([l,t,r,b], g, radius, circle) => {
+      if (!circle) return overlaps([l,t,r,b],[g.left-radius,g.top-radius,g.right+radius,g.bottom+radius])
+      const x = (g.left+g.right)/2, y = (g.top+g.bottom)/2
+      return (Math.max(l-x,0,x-r)/(g.width/2+radius))**2 +
+        (Math.max(t-y,0,y-b)/(g.height/2+radius))**2 < 1
+    }
+    return boxes.filter(({node}) => allLabels || node.hasAttribute('data-length-for')).flatMap(({node,box,ink}) => {
       const id = node.dataset.lengthFor || node.textContent
       const issues = []
       const [l,t,r,b] = box
@@ -47,7 +56,8 @@ export async function checkLengthLayout(svg, description, allLabels = false) {
       }
       for (const other of boxes) {
         if (node !== other.node && overlaps(box,other.box)) {
-          issues.push('text '+(other.node.dataset.lengthFor || other.node.textContent))
+          issues.push('text '+(other.node.dataset.lengthFor || other.node.textContent)+
+            (overlaps(ink,other.ink) ? ' (ink bounds)' : ' (halo bounds)'))
         }
       }
       for (const glyph of [...glyphs, ...busRails, ...(allLabels ? root.querySelectorAll('[data-length-rail]') : [])]) {
@@ -57,8 +67,11 @@ export async function checkLengthLayout(svg, description, allLabels = false) {
         const scale = style.vectorEffect === 'non-scaling-stroke'
           ? 1 : Math.max(Math.hypot(matrix.a,matrix.b),Math.hypot(matrix.c,matrix.d))
         const radius = style.stroke === 'none' ? 0 : parseFloat(style.strokeWidth) * scale / 2
-        if (overlaps(box,[g.left-radius,g.top-radius,g.right+radius,g.bottom+radius])) {
-          issues.push('glyph '+(glyph.closest('[data-node]')?.dataset.node || glyph.getAttribute('data-sleeve') || 'bus rail'))
+        const circle = glyph.localName === 'circle'
+        if (intersectsGlyph(box,g,radius,circle)) {
+          issues.push('glyph '+(glyph.closest('[data-node]')?.dataset.node ||
+            glyph.getAttribute('data-sleeve') || (glyph.hasAttribute('data-bus-rail') ? 'bus rail' : 'phase rail'))+
+            (intersectsGlyph(ink,g,radius,circle) ? ' (ink bounds)' : ' (halo bounds)'))
         }
       }
       return issues.length ? [{id,issues}] : []
