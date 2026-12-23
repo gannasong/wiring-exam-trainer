@@ -59,9 +59,10 @@ async function checkWorkbench(page, svg, mode, mobile) {
   }
 }
 
-async function terminalFeedback(page, mobile) {
+async function terminalFeedback(page, mobile, capture) {
   const press = locator => mobile ? locator.tap() : locator.click()
   await press(action(page, 'tab', 'exam'))
+  await press(questionButton(page, 2))
   await press(questionButton(page, 1))
   const hit = id => page.locator(`#attempt [data-node="${id}"] [role="button"]`)
   const first = hit('CAU')
@@ -109,6 +110,10 @@ async function terminalFeedback(page, mobile) {
   await press(first)
   assert.equal(await first.getAttribute('aria-pressed'), 'true')
   if (!mobile) await page.mouse.move(0, 0)
+  if (capture) {
+    await settled()
+    await page.screenshot({ path: capture })
+  }
   await verify(mobile ? 'native tap' : 'mouse start')
   await press(hit('LAU'))
   assert.equal(await first.getAttribute('aria-pressed'), 'false')
@@ -177,7 +182,8 @@ for (const [engine, options, name] of [
         }
       }
     }
-    await record(name + ' terminal feedback under reduced motion', () => terminalFeedback(page, options.hasTouch))
+    await record(name + ' terminal feedback under reduced motion', () => terminalFeedback(page, options.hasTouch,
+      process.env.TRAINER_SHOTS && join(process.env.TRAINER_SHOTS, name + ' dark selected.png')))
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await record(name + ' terminal feedback', () => terminalFeedback(page, options.hasTouch))
     await record(name + ' runtime traffic and errors', () => assert.deepEqual(errors, []))
