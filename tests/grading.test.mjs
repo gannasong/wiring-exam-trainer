@@ -123,7 +123,7 @@ test('Q2 school scene uses the C-shared primary, independent right rod and direc
   for (const [i,pin] of ['13','11','21','24'].entries()) assert.equal(s.nodes['R'+i].x,s.nodes[pin].x)
 })
 const classicEdges=['CAD-P11','CBD-P12','P12-P21','CCD-P22']
-const classicNote='電氣正確！學校範本是共用 C 相（COS2→T2右、COS3→T2左）'
+const classicNote='電氣正確！學校範本是共用 C 相（B 熔絲鏈接 T2 右套管、C 熔絲鏈接 T2 左套管）'
 const schoolPins = [['21','11','24'],['13','11','21','24'],['21','11','31'],['13','11','21','24'],['21','11','24'],['14','11','21','31']]
 const equipment = ['ABC','ABC','ABC','AC','AC','ABC']
 for (const [i, [,links,,groove]] of rows.entries()) {
@@ -228,11 +228,11 @@ for (const [i, from, to] of [
   })
 }
 for (const [i, remove, extra, message] of [
-  [0,'H'+'A-CAU','CAU-HB','A 相 COS 上端'],
-  [0,'CBD-P22','','B 相 COS 下端'],
+  [0,'H'+'A-CAU','CAU-HB','A 熔絲鏈上端'],
+  [0,'CBD-P22','','B 熔絲鏈下端'],
   [1,'11-R1','24-R1','190V'],[3,'21-R2','24-R2','190V'],
   [0,'G1-left','G1-R0','T1 外殼'],
-  [0,'LAD-right','LAD-left','A 相 LA 下端'],
+  [0,'LAD-right','LAD-left','A 相避雷器下端'],
   [2,'','P11-P32','重複接線'],
   [5,'','14-34','T1 X4'],[4,'','HBU-R1','端點無效'],
 ]) {

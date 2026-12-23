@@ -516,7 +516,7 @@ for (const [engine, options, name] of [
     for (const key of ['13-R0','21-R2','G1-left','R0-left','LAD-right']) assert.equal(await edge(key).count(),1)
     await act('submit')
     assert.match(await gradeStatus(),/全數通過/)
-    assert.match(await gradeDetails(),/電氣正確！學校範本是共用 C 相（COS2→T2右、COS3→T2左）/)
+    assert.match(await gradeDetails(),/電氣正確！學校範本是共用 C 相（B 熔絲鏈接 T2 右套管、C 熔絲鏈接 T2 左套管）/)
     for (const i of [0,1,2,3,4,5]) {
       await tab('exam')
       await press(questionButton(page, String(i+1)))
