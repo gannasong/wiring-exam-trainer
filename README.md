@@ -63,12 +63,13 @@ PLAYWRIGHT_BROWSERS_PATH="$trainer_tmp/browsers" \
 
 All three browser suites accept `TRAINER_TARGET` as the path of an offline HTML file or the exact HTTPS URL of the document. For HTTPS, the suites permit navigation to that document and block other HTTP requests.
 
-To compare startup, grading and SVG rerender timings with the pre-hardening version, use the same browser binaries and the same 294-case grading fixture on both sides.
+To reproduce the pre-redesign hardening benchmark, use both pinned HTML versions and the same 294-case grading fixture. The benchmark checks identical SVG markup and uses the original controls.
 
 ```sh
 git show 3bd1eec:index.html > "$trainer_tmp/base.html"
+git show b7d2421:index.html > "$trainer_tmp/hardened.html"
 git show 3bd1eec:tests/grading.test.mjs > "$trainer_tmp/grading.test.mjs"
 PLAYWRIGHT_BROWSERS_PATH="$trainer_tmp/browsers" \
   TRAINER_PLAYWRIGHT="$trainer_tmp/node_modules/playwright/index.mjs" \
-  node tests/benchmark.mjs "$trainer_tmp/base.html" index.html "$trainer_tmp/grading.test.mjs"
+  node tests/benchmark.mjs "$trainer_tmp/base.html" "$trainer_tmp/hardened.html" "$trainer_tmp/grading.test.mjs"
 ```
