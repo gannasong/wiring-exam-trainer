@@ -22,7 +22,7 @@ small,.muted{color:var(--muted)}.stations{margin:8px 0 0;display:flex;flex-wrap:
 nav,.buttons{display:flex;gap:12px;flex-wrap:wrap}
 nav{margin-bottom:12px}
 nav button{flex:1;font-size:.875rem;line-height:1.25}
-nav button,.practice-zoom button{text-wrap:balance}
+nav button{text-wrap:balance}
 button,select{font:inherit;color:inherit;border:1px solid var(--edge);background:var(--panel);border-radius:8px;min-width:44px;min-height:44px;padding:7px 10px;max-width:100%}
 button:not(:disabled){cursor:pointer}button[aria-pressed="true"],.action{background:var(--accent);color:var(--active);border-color:var(--accent);font-weight:650}
 button:disabled{opacity:.55}button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
@@ -54,9 +54,6 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .practice .node-hit[aria-pressed="true"],.practice .node-hit:focus-visible{fill:var(--bg);stroke:var(--accent);stroke-width:3;outline:none}
 #undo-bar{position:sticky;top:0;z-index:3;display:flex;padding:4px 0;background:var(--panel)}
 #undo-bar button,#wire-confirm{min-width:44px;min-height:44px}
-.practice-zoom button{flex:1;font-size:.875rem;line-height:1.25;font-weight:650;padding-inline:4px}
-.practice-status{--status-height:20px;height:var(--status-height);font-size:.875rem;line-height:20px;overflow:hidden}
-@media(max-width:600px){.practice-status{--status-height:40px}}
 #wire-confirm{position:fixed;z-index:4;width:44px;height:44px;padding:0;background:var(--panel);color:var(--ink);border:2px solid var(--red)}
 .pole .connected-peer{fill:none;stroke:#e34b54;stroke-width:2;stroke-dasharray:3 2;pointer-events:none}
 .pole .pole-wire.selected-wire{stroke-width:6}
@@ -66,8 +63,6 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 #blitz-clock{font-variant-numeric:tabular-nums}
 [hidden]{display:none!important}
 .pole-scroll{overflow:auto;max-width:100%;overscroll-behavior-inline:contain;border-radius:10px;background:var(--bg)}
-.pole-scroll.zoomed{max-height:65vh}
-.pole-scroll.zoomed .pole{width:1325px;max-width:none}
 .pole.practice{width:100%}.pole-base{stroke:var(--ink);stroke-width:1.15;fill:var(--panel);stroke-linejoin:round;stroke-linecap:round}
 .pole-base text,.pole-label,.degree{stroke:var(--panel);stroke-width:2.8;paint-order:stroke}
 .pole-base .pole-shaft{stroke:var(--muted);stroke-dasharray:10 6}
@@ -82,7 +77,7 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .pole .preset{--wire-color:var(--fixed,#24282c)}
 .pole [data-wire].tap,.pole [data-wire].orange,.pole [data-wire].yellow,.pole [data-wire].purple,.pole .preset{stroke:var(--wire-color)}
 .legend-tap,.legend-orange,.legend-yellow,.legend-purple{color:var(--wire-color)}
-.pole .cut-length{font-size:17px;font-weight:700;stroke:var(--panel);stroke-width:4;paint-order:stroke;pointer-events:none}
+.pole .cut-length{font-size:18px;font-weight:700;fill:var(--ink);stroke:var(--panel);stroke-width:4;paint-order:stroke;pointer-events:none}
 .pole .cut-length,#lesson .table,#mastery{font-variant-numeric:tabular-nums}
 .pole .jumper{stroke-dasharray:1.5 2.6;stroke-linecap:round}
 .pole .tank-name{font-size:13px;stroke-width:4}
@@ -130,14 +125,7 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
 #practice-prompt-toggle{flex:none;font-size:.8125rem}
 #attempt figure{margin:0 auto;max-width:500px}
 #attempt svg{aspect-ratio:530/680}
-#attempt .pole-scroll{scrollbar-width:none}
-#attempt .zoomed{height:calc(min(100vw - 24px, 500px) * 680 / 530);max-height:none}
-#attempt .zoomed svg{aspect-ratio:auto}
-.practice-zoom{flex-wrap:nowrap;gap:4px}
-.practice-zoom button{font-weight:400}
-.practice-status{height:20px;margin:0;white-space:nowrap;text-overflow:ellipsis}
-.touch-hint{display:none}
-@media(pointer:coarse){.pointer-hint{display:none}.touch-hint{display:inline}}
+.practice-status{overflow:hidden;font-size:.875rem;height:20px;margin:0;white-space:nowrap;text-overflow:ellipsis}
 .bench-strip{justify-content:center;margin:6px 0;flex-wrap:nowrap}
 #undo-bar{position:static;display:contents}
 .bench-strip button{white-space:nowrap;font-size:.875rem}
@@ -220,8 +208,8 @@ const keyLink = (a,b) => [a,b].sort().join('-');
 const normalizedLinks = links => links.map(link => link.split('-').sort().join('-')).sort();
 const same = (a,b) => a.length === b.length && a.every((value,i) => value === b[i]);
 const terminal = id => id ? 'T' + id[0] + ' X' + id[1] : '未接';
-const rowsFor = q => q.lv.length === 3 ? ['被接地','力','力'] :
-  ['被接地（中性線）','燈力','燈力',q.type === 'Δ–Y' ? '燈力' : '力'];
+const rowsFor = q => q.lv.length === 3 ? ['接地','力','力'] :
+  ['接地','燈力','燈力',q.type === 'Δ–Y' ? '燈力' : '力'];
 const countFor = q => primaryConfigs[q.primary].phases.length;
 const grounds = freeze({la:'right', tank:'left', system:'left'});
 const canonical = q => ({primary:q.primary,bTie:q.primary==='vv'?'shared':'', links:q.links, lv:q.lv, groove:q.groove,
@@ -289,6 +277,19 @@ const presetGeometry = freeze([
   ['CCD-P31',[[442,309],[442,381],[428,381],[428,424],[416,436]],[[442,357]]],
   ['P22-P31',[[324,436],[324,404],[404,404],[404,424],[416,436]],[]],
 ]);
+const measuredSecondary = freeze([
+  {'14-21':110,'G1-G2':120,'11-R1':170,'21-R0':170,'24-R2':220},
+  {'14-21':110,'G1-G2':120,'11-R1':210,'13-R0':190,'21-R2':220,'24-R3':220},
+  {'14-21':60,'24-31':60,'11-34':150,'G1-G2':80,'G2-G3':80,'11-R1':200,'21-R0':180,'31-R2':260},
+  {'14-21':110,'G1-G2':120,'11-R1':220,'13-R0':200,'21-R2':220,'24-R3':220},
+  {'14-21':110,'G1-G2':120,'11-R1':170,'21-R0':170,'24-R2':250},
+  {'14-24':80,'24-34':80,'G1-G2':80,'G2-G3':80,'11-R1':250,'14-R0':200,'21-R2':260,'31-R3':260},
+]);
+const measuredAliases = freeze([
+  {'14-R0':'21-R0'}, {'12-R0':'13-R0'}, {}, {'12-R0':'13-R0'}, {'14-R0':'21-R0'}, {},
+]);
+const cutLengthFor = (scene,key) => scene.lengths[key] ?? scene.lengths[scene.lengthAliases[key]];
+const busName = (q,i) => rowsFor(q)[i] ? '第'+(i+1)+'列 '+rowsFor(q)[i] : '未使用';
 function poleScene(q,index) {
   const phases=q.primary==='open'?[0,2]:[0,1,2];
   const apparatus=phases.map(i=>'ABC'[i]);
@@ -321,7 +322,7 @@ function poleScene(q,index) {
     bridges.push([keyLink(t+'3',t+'2')]);
     tanks.push('G'+t);
   });
-  rowsFor(q).forEach((name,i)=>add('R'+i,nodes[q.lv[i]].x,604+34*i,'bus','Nabc'[i]+' '+name));
+  rowsFor(q).forEach((_,i)=>add('R'+i,nodes[q.lv[i]].x,604+34*i,'bus',busName(q,i)));
   const [rightTop,leftTop]=rodHeights[index];
   add('left',291,leftTop,'rod','左側下方共用地棒');
   add('right',306,rightTop,'rod','右側上方獨立地棒');
@@ -330,7 +331,8 @@ function poleScene(q,index) {
   laChain.forEach((key,i)=>{lengths[key]=apparatus.length===2?180:[160,70][i];});
   const canonicalHigh=[...high,...Object.keys(primary)];
   const locked=q.primary==='delta'?presetGeometry:[];
-  return {nodes,apparatus,coils,high:canonicalHigh,fixed:[...locked,...bridges],tanks,arresters,lengths:{...lengths,...primary},
+  return {nodes,apparatus,coils,high:canonicalHigh,fixed:[...locked,...bridges],tanks,arresters,lengths:{...lengths,...primary,...measuredSecondary[index]},
+    lengthAliases:measuredAliases[index],
     classicHigh:q.primary==='vv'?[...high,...classicV]:[],
     solution:[...canonicalHigh,...q.links,...q.lv.map((p,i)=>keyLink(p,'R'+i)),
       ...tanks.slice(1).map((p,i)=>keyLink(tanks[i],p)),keyLink(tanks[0],'left'),
@@ -502,10 +504,10 @@ function poleBase(q,s) {
   }).join('');
   const rails=Object.entries(phaseGeometry).map(([p,[y,x]])=>line(70,y,516,y)+label(51,y+4,p)+
     (s.apparatus.includes(p)?path('M'+(x-9)+' '+y+'v8h18v-8'):'')).join('');
-  const buses=[...'Nabc'].map((id,i)=>{
+  const buses=Array.from({length:4},(_,i)=>{
     const y=604+34*i;
     return '<g'+(i>=q.lv.length?' class="unused"':'')+'>'+line(54,y,532,y)+
-      label(526,y-5,id+(i>=q.lv.length?' 未使用':''),'text-anchor="end"')+'</g>';
+      label(526,y-5,busName(q,i),'text-anchor="end"')+'</g>';
   }).join('');
   return '<g class="pole-base"><path class="pole-shaft" d="M281 130V794M316 130V794"/>'+rails+
     s.apparatus.map(p=>cosBack(phaseGeometry[p][2])).join('')+rect(109,273,374,17)+
@@ -632,10 +634,10 @@ function poleWires(s,edges,attempt,layer,graded) {
   });
   return presets+segments.join('');
 }
-function poleNode(n,active,zoom,edges,peers) {
+function poleNode(n,active,edges,peers) {
   const {x,y,id,kind,name}=n;
   const degree=edges.filter(key=>key.split('-').includes(id)).length;
-  const shown=kind==='secondary'?name.slice(3):kind==='bus'?name:kind==='tank'?'外殼':
+  const shown=kind==='secondary'?name.slice(3):kind==='bus'?'':kind==='tank'?'外殼':
     kind==='rod'?(id==='left'?'左下共用':'右上獨立'):'';
   const lx=kind==='rod'?x+(id==='left'?-28:29):x;
   const ly=kind==='secondary'?y-6:kind==='rod'?y+4:kind==='bus'?y+14:kind==='tank'?(y===500?y-4:y-7):y-9;
@@ -646,8 +648,7 @@ function poleNode(n,active,zoom,edges,peers) {
     label(lx,ly,shown,'text-anchor="middle" class="pole-label '+kind+'"')+dot(x,y)+
     (peer?'<circle class="connected-peer" cx="'+x+'" cy="'+y+'" r="6"/>':'')+
     (degree>=2?label(badgeX,badgeY,String(degree),'class="degree" text-anchor="middle" data-degree="'+degree+'"'):'')+
-    (active?'<rect class="node-hit" x="'+(x-(zoom?9:8))+'" y="'+(y-(zoom?9:8))+'" width="'+
-      (zoom?18:16)+'" height="'+(zoom?18:16)+'" rx="3" role="button" tabindex="0" aria-label="'+
+    (active?'<rect class="node-hit" x="'+(x-8)+'" y="'+(y-8)+'" width="16" height="16" rx="3" role="button" tabindex="0" aria-label="'+
       esc(name+'，'+degree+' 條線'+(peer?'，已連接，可拆線':''))+'" aria-pressed="'+Boolean(selected)+'" data-action="terminal" data-value="'+id+'"/>':'')+
     '</g>';
 }
@@ -662,22 +663,62 @@ const cutLabelPositions=freeze({
   'CAD-P11':[141,377],'P12-P21':[276,400],'CCD-P21':[400,383],
   'CBD-P22':[375,355],'LAD-LBD':[223,321],'LBD-LCD':[395,321],'LAD-LCD':[271,321],
 });
-function cutLabels(s,layer) {
-  return Object.entries(s.lengths).map(([edge,cm])=>{
+function cutLabels(s,edges,layer,answer) {
+  return edges.map(edge=>{
+    const cm=answer?s.lengths[edge]:cutLengthFor(s,edge);
     const group=wireClass(...edge.split('-').map(id=>s.nodes[id]))[0];
-    if (layer&&layer!==group) return '';
-    const [x,y]=edge==='CAD-P11'&&s.apparatus.length===2?[150,377]:
-      edge==='CCD-P21'&&s.apparatus.length===3?[462,365]:cutLabelPositions[edge];
-    return label(x,y,cm,'class="cut-length" text-anchor="middle" data-length-for="'+edge+'"');
+    if (cm===undefined || (layer&&layer!==group)) return '';
+    return label(0,0,cm,'class="cut-length" text-anchor="middle" data-length-for="'+edge+'"');
   }).join('');
+}
+
+function positionCutLabels(svg,s) {
+  const labels = [...svg.querySelectorAll('[data-length-for]')];
+  if (!labels.length) return;
+  const obstacles = [...svg.querySelectorAll('text:not(.cut-length), [data-node] > circle')]
+    .filter(node=>node.textContent || node.tagName==='circle').map(node=>node.getBBox());
+  const paths = new Map([...svg.querySelectorAll('[data-wire], [data-locked], [data-fixed]')]
+    .map(path=>[path.dataset.wire ?? path.dataset.locked ?? path.dataset.fixed,path]));
+  const samples = new Map([...paths].map(([key,path])=>{
+    const length=path.getTotalLength(), count=Math.max(1,Math.ceil(length/5));
+    return [key,Array.from({length:count+1},(_,i)=>path.getPointAtLength(length*i/count))];
+  }));
+  for (const node of labels) {
+    const key=node.dataset.lengthFor, path=paths.get(key), size=node.getBBox();
+    const preferred=key==='CAD-P11'&&s.apparatus.length===2?[150,377]:
+      key==='CCD-P21'&&s.apparatus.length===3?[462,365]:cutLabelPositions[key];
+    const routeLength=path.getTotalLength();
+    const candidates=preferred?[preferred]:[];
+    for (const offset of [13,20,27,35]) {
+      for (const fraction of [.5,.35,.65,.2,.8,.12,.88]) {
+        const point=path.getPointAtLength(routeLength*fraction);
+        candidates.push([point.x+offset,point.y+5],[point.x-offset,point.y+5],
+          [point.x,point.y-offset],[point.x,point.y+offset+5]);
+      }
+    }
+    const foreign=[...samples].filter(([wire])=>wire!==key).flatMap(([,points])=>points);
+    const scored=candidates.map(([x,y],index)=>{
+      const box={x:x+size.x-3,y:y+size.y-3,width:size.width+6,height:size.height+6};
+      const overlaps=obstacles.reduce((sum,b)=>sum+
+        Math.max(0,Math.min(box.x+box.width,b.x+b.width+3)-Math.max(box.x,b.x-3))*
+        Math.max(0,Math.min(box.y+box.height,b.y+b.height+3)-Math.max(box.y,b.y-3)),0);
+      const outside=box.x<42||box.x+box.width>568||box.y<127||box.y+box.height>803;
+      const blocked=foreign.some(p=>p.x>=box.x&&p.x<=box.x+box.width&&
+        p.y>=box.y&&p.y<=box.y+box.height);
+      return {x,y,box,score:overlaps*10+(outside?10000:0)+(blocked?40:0)+index*.01};
+    });
+    const best=scored.reduce((a,b)=>b.score<a.score?b:a);
+    node.setAttribute('x',best.x);
+    node.setAttribute('y',best.y);
+    obstacles.push(best.box);
+  }
 }
 const layers=['全部顯示','1. 一次側高壓','2. 二次側互連','3. 低壓引接','4. 接地系統'];
 function diagram(q,a,graded=null,answer=false,interactive=false) {
   const s=sceneFor(q), edges=answer?s.solution:shownEdges(s,a);
   const editable=interactive&&!(blitz&&graded);
   const layer=answer&&tab==='lesson'?lessonLayer:0;
-  const lengths=answer&&lessonLengths;
-  const zoom=interactive&&exam.zoom;
+  const lengths=answer?lessonLengths:interactive;
   const peers=new Set(interactive&&exam.selected?editableEdges(s,a).flatMap(key=>{
     const [first,second]=key.split('-');
     return first===exam.selected?[second]:second===exam.selected?[first]:[];
@@ -687,19 +728,17 @@ function diagram(q,a,graded=null,answer=false,interactive=false) {
   const overlay=answer&&tab==='lesson'?'<div class="buttons">'+layers.map((name,i)=>button(name,'layer',i,layer===i)).join('')+'</div>':'';
   const status=interactive&&(exam.selectedWire?'已選連線，點 × 拆線，點空白取消。':exam.selected?
     '已選 '+esc(s.nodes[exam.selected].name)+(peers.size?'。點紅圈拆線，點其他端點接線。':'。請點另一端接線。'):
-    '<span class="pointer-hint">點兩個端點接線。放大後可滑動圖面。</span>'+
-    '<span class="touch-hint">端點太密時，先點「變壓器」等區域放大。</span>');
-  const zoomMenu=interactive?'<div class="buttons practice-zoom">'+button('全圖','zoom','full',!zoom)+
-    [['一次側','high'],['變壓器','coils'],['低壓','low']].map(([name,id])=>button(name,'zoom',id,zoom===id)).join('')+
-    '</div><p class="muted practice-status" role="status">'+(blitz&&exam.result?'本題已交卷。':status)+'</p>':'';
+    '點兩個端點接線。');
+  const statusLine=interactive?'<p class="muted practice-status" role="status">'+
+    (blitz&&exam.result?'本題已交卷。':status)+'</p>':'';
   const lengthToggle=answer?button('顯示學校裁線長度 (cm)','lengths','',Boolean(lengths)):'';
-  return '<figure>'+overlay+lengthToggle+zoomMenu+'<div class="pole-scroll'+(zoom?' zoomed':'')+'"'+
+  return '<figure>'+overlay+lengthToggle+statusLine+'<div class="pole-scroll"'+
     (interactive?' id="practice-scroll"':'')+'><svg viewBox="40 125 530 680" class="pole'+
     (interactive?' practice':'')+'" role="'+(interactive?'group':'img')+'" aria-label="第三站電桿接線圖">'+
     poleBase(q,s)+poleWires(s,edges,editable?a:null,layer,graded)+
     s.coils.map(({x,y},i)=>label(x+45,y+(q.primary==='delta'?42:37),'T'+(i+1),'text-anchor="middle" class="pole-label tank-name"')).join('')+
-    Object.values(s.nodes).map(n=>poleNode(n,editable,zoom,[...edges,...s.fixed.map(([key])=>key)],peers)).join('')+
-    (lengths?cutLabels(s,layer):'')+
+    Object.values(s.nodes).map(n=>poleNode(n,editable,[...edges,...s.fixed.map(([key])=>key)],peers)).join('')+
+    (lengths?cutLabels(s,edges,layer,answer):'')+
     '</svg></div>'+confirmWire+(answer?'<figcaption class="legend"><b class="legend-tap">淺藍：高壓引線</b> · <b class="legend-rose">━ 玫紅：COS 跳接 LA</b> · '+
     '<b class="legend-orange">橘：一次側</b> · <b class="legend-red">紅：二次側互連、外殼串接</b> · '+
     '<b class="legend-yellow">黃：低壓引接</b> · <b class="legend-purple">紫：LA 下端串接</b> · '+
@@ -749,7 +788,7 @@ function start(number,mode) {
   if (mode!=='blitz') blitz=null;
   promptOpen=false;
   resultOpen=false;
-  exam={number,mode,revealed:mode==='specific'||mode==='sequence',selected:null,selectedWire:null,history:[],wrong:new Set(),zoom:false,
+  exam={number,mode,revealed:mode==='specific'||mode==='sequence',selected:null,selectedWire:null,history:[],wrong:new Set(),
     result:null,seen:new Set(),started:performance.now(),
     attempt:{edges:[],prefill:false,groove:''}};
 }
@@ -949,6 +988,7 @@ function render() {
   }
   if (tab==='lesson') renderLesson();
   if (tab==='exam') renderExam();
+  positionCutLabels($(tab==='exam'?'#exam svg':'#lesson svg'),scenes[exam.number-1]);
   $('#questions').innerHTML=questions.map((_,i)=>button(String(i+1),'question',i+1,
     exam.number===i+1,blitz?'disabled':'')).join('');
   const clock=$('#blitz-clock');
@@ -1007,7 +1047,6 @@ const actions={
   next:()=>{if (!blitz) start(exam.number%6+1,'sequence');},
   layer:value=>{lessonLayer=Number(value);},
   lengths:()=>{lessonLengths=!lessonLengths;},
-  zoom:value=>{exam={...exam,zoom:value==='full'?false:value};},
   prefill:()=>edit({prefill:!exam.attempt.prefill}),
   undo:undoWires,
   'clear-wrong':()=>removeEdges(exam.wrong),
@@ -1041,21 +1080,6 @@ const actions={
     themeLabel();
   },
 };
-function centerRegion(scroller) {
-  const {nodes}=scenes[exam.number-1], selected=nodes[exam.selected];
-  const anchors={
-    high:{x:nodes.CAU.x-8,y:(nodes.HA.y+nodes.CAU.y)/2},
-    coils:selected&&['secondary','tank','bushing'].includes(selected.kind)?selected:
-      {x:(nodes['11'].x+nodes['14'].x)/2,y:nodes['11'].y+14},
-    low:{x:(nodes.left.x+nodes.R0.x)/2,y:(nodes.left.y+nodes.R2.y)/2},
-  };
-  const {x,y}=anchors[exam.zoom];
-  const svg=scroller.querySelector('svg');
-  const screen=new DOMPoint(x,y).matrixTransform(svg.getScreenCTM());
-  const bounds=scroller.getBoundingClientRect();
-  scroller.scrollTo(scroller.scrollLeft+screen.x-bounds.left-scroller.clientWidth/2,
-    scroller.scrollTop+screen.y-bounds.top-scroller.clientHeight/2);
-}
 let wireTap=null;
 function positionWireConfirm() {
   const button=$('#wire-confirm'), scroller=$('#practice-scroll');
@@ -1096,8 +1120,6 @@ function activate(control,event) {
   resultOpen=$('#result')?.open??resultOpen;
   const beforeResult=exam.result;
   if (action==='select-wire') wireTap=event?.detail?{x:event.clientX,y:event.clientY}:null;
-  const previous=$('#practice-scroll');
-  const x=previous?.scrollLeft??0, y=previous?.scrollTop??0;
   const wireListTop=$('.bench-secondary .wire-list')?.scrollTop??0;
   const reportTop=$('#result')?.scrollTop??0;
   actions[action](control.dataset.value);
@@ -1105,10 +1127,6 @@ function activate(control,event) {
   $('.bench-secondary .wire-list')?.scrollTo(0,wireListTop);
   $('#result')?.scrollTo(0,action==='submit'?0:reportTop);
   const scroller=$('#practice-scroll');
-  if (scroller) {
-    if (action==='zoom'&&exam.zoom) centerRegion(scroller);
-    else scroller.scrollTo(action==='zoom'?0:x,action==='zoom'?0:y);
-  }
   positionWireConfirm();
   if (action==='select-wire'&&!event?.detail) $('#wire-confirm')?.focus({preventScroll:true});
   if (action==='cancel-wire'&&value) {
@@ -1154,11 +1172,35 @@ function closestWire(x,y) {
   if (ranked[1].distance-ranked[0].distance<=.5) return null;
   return ranked[0].path;
 }
+function nearbyTerminal(svg,x,y,control) {
+  const candidates=[...svg.querySelectorAll('.node-hit')].map(node=>{
+    const rect=node.getBoundingClientRect();
+    return {node,distance:Math.hypot(x-rect.left-rect.width/2,y-rect.top-rect.height/2)};
+  }).sort((a,b)=>a.distance-b.distance);
+  const [first,second]=candidates;
+  if (!first || first.distance>22 || second?.distance-first.distance<=1) return null;
+  if (control?.matches('.hit-wire') && centerlineDistance(control,x,y)<=first.distance) return null;
+  return first.node;
+}
+let lastTouch=null;
+document.addEventListener('pointerup',event=>{
+  const svg=event.target.closest('svg.practice');
+  lastTouch=event.pointerType==='touch' && svg ?
+    {svg,x:event.clientX,y:event.clientY,time:event.timeStamp}:null;
+});
 document.addEventListener('click',event=>{
-  const target=event.target.closest('[data-action]');
+  const svg=event.target.closest('svg.practice');
+  const touch=svg && lastTouch?.svg===svg && event.detail>0 &&
+    event.timeStamp-lastTouch.time<500 ? lastTouch:null;
+  lastTouch=null;
+  // Mobile WebKit may retarget the synthesized click to a nearby SVG control.
+  const x=touch?.x??event.clientX, y=touch?.y??event.clientY;
+  const hit=touch?document.elementFromPoint(x,y):event.target;
+  const target=hit?.closest('[data-action]');
   const control=target?.classList.contains('hit-wire') && event.detail>0 ?
-    closestWire(event.clientX,event.clientY) : target;
-  if (control) activate(control,event);
+    closestWire(x,y) : target;
+  const terminal=touch && !target?.matches('.node-hit') ? nearbyTerminal(svg,x,y,control):null;
+  if (terminal || control) activate(terminal || control,event);
   else if (exam.selectedWire&&event.target.closest('#practice-scroll')) {
     activate({dataset:{action:'cancel-wire'}});
   }
