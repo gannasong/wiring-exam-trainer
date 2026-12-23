@@ -91,7 +91,7 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .wire-list{margin:8px 0;padding-left:22px;font-size:.9375rem}.wire-list li{padding:6px 0;border-top:1px solid var(--edge)}.wire-list button{margin-left:12px}
 .prompt li+li{margin-top:.25rem}.prompt ol{margin:0;padding-left:20px}
 /* The sheet stays the same size while wiring, selecting and grading. */
-.wrap{width:min(1184px,100%);padding:10px 12px}
+.wrap{width:min(1360px,100%);padding:10px clamp(12px,2.2vw,32px)}
 .top-bar,.session-tools,.question-strip,#questions,.bench-strip,.sheet-caption{display:flex;align-items:center;gap:6px}
 .top-bar{gap:16px}
 .top-bar h1{margin-right:auto;font-size:1.2rem;white-space:nowrap}
@@ -102,7 +102,7 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 #blitz-clock{width:76px;flex:none;font-size:.75rem;text-align:center;white-space:nowrap}
 .clock-idle{visibility:hidden}
 :root{--bg:#f4f0e7;--panel:#fffcf5;--edge:#d6cdbf;--accent:#363832;--focus:#9b510f;--lift:0 1px 2px #352a1914,0 8px 22px #352a190c;--tactile:150ms ease-out}
-:root[data-theme="dark"]{--bg:#252729;--panel:#303234;--edge:#565555;--accent:#f0d1a4;--focus:#f2ad63;--lift:0 1px 2px #0004,0 8px 22px #0003}
+:root[data-theme="dark"]{--bg:#19212c;--panel:#242f3d;--edge:#4c5b6b;--accent:#f0d1a4;--focus:#f2ad63;--lift:0 1px 2px #0004,0 8px 22px #0003}
 html{overflow-anchor:none}
 button,select{border-radius:8px}
 .panel{border-radius:14px;box-shadow:var(--lift)}
@@ -116,8 +116,9 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
 :root[data-theme="dark"] .pole{--panel:#181a1d;--muted:#b7bac0}
 .practice .node-hit:focus-visible,.practice .hit-wire:focus-visible{stroke:var(--focus)}
 @media(prefers-reduced-motion:reduce){button{transition:none}}
+#attempt{position:relative}
 #attempt:focus{outline:none}
-#attempt>.prompt{margin:6px auto;max-width:72ch}
+.bench-console{min-width:0}
 .sheet-caption{justify-content:center;min-height:44px;font-size:.875rem;gap:10px}
 .sheet-caption p{margin:0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sheet-caption{margin-bottom:6px}
@@ -134,20 +135,55 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
 .bench-secondary summary{cursor:pointer}
 summary{cursor:pointer;padding:10px 0;min-height:44px}
 .bench-secondary .buttons{justify-content:center}
-.bench-secondary .wire-list{text-align:left;max-width:500px;margin-inline:auto;block-size:160px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.bench-connections{max-width:500px;margin:12px auto}
+.bench-connections h2{font-size:.9375rem;margin:0}
+.bench-connections .wire-list{max-block-size:160px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.bench-progress{margin:8px 0;font-size:.875rem;color:var(--muted);text-align:center}
 .key-hint{text-align:center;font-size:.75rem;color:var(--muted);margin:4px 0}
 #result{max-width:500px;margin:0 auto}
 .check-report{block-size:168px;padding:0 12px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
 .check-report summary h2{display:inline;font-size:.9375rem;margin:0}
 .result-list{margin:0 0 8px;font-size:.875rem}
 .result-list p{margin:2px 0 0;color:var(--ink);text-wrap:pretty}
-#lesson figure{max-width:520px}
+#lesson figure{max-width:520px;margin-inline:auto}
 #lesson figure>.buttons,#lesson figure>[data-action="lengths"]{margin-bottom:8px}
 .reference-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .reference-heading h2{margin:0}
 .reference-heading a{display:inline-flex;min-height:44px;align-items:center;padding-inline:8px;color:var(--ink);text-underline-offset:.22em}
 .reference-heading a:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:8px}
 #mastery{scroll-margin-top:12px}
+#practice-prompt:focus-visible,.wire-list:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;border-radius:6px}
+@media(max-width:1023px){
+  #practice-prompt{position:absolute;z-index:2;inset:50px 0 auto;max-width:72ch;margin:0 auto;max-height:55vh;overflow:auto;background:var(--panel);box-shadow:var(--lift)}
+}
+@media(min-width:1024px){
+  .top-bar{flex-wrap:wrap}
+  main.wrap{padding-block:16px}
+  #attempt,.reference-workbench{display:grid;grid-template-columns:minmax(0,64fr) minmax(0,36fr);column-gap:clamp(14px,1.6vw,24px);align-items:start}
+  #attempt{--stage-height:clamp(450px,calc(100dvh - 118px),820px);grid-template-rows:auto minmax(0,1fr);height:var(--stage-height);background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:12px}
+  #attempt .sheet-caption{grid-column:2;grid-row:1;justify-content:space-between;font-size:1rem;padding-bottom:8px;border-bottom:1px solid var(--edge)}
+  .sheet-caption p{white-space:normal;overflow:visible;font-weight:650;overflow-wrap:anywhere}
+  .sheet-caption .ground-summary{font-weight:400}
+  #attempt figure{grid-column:1;grid-row:1 / span 2;width:100%;max-width:none}
+  #practice-scroll{box-shadow:none;border:1px solid var(--edge);background:var(--panel)}
+  :root[data-theme="dark"] #practice-scroll{background:#181a1d}
+  #attempt svg{width:min(100%,calc((var(--stage-height) - 51px) * 530 / 680));margin-inline:auto;border:0;border-radius:0}
+  .bench-console{grid-column:2;min-height:0;height:100%;display:flex;flex-direction:column}
+  .bench-strip{justify-content:flex-start;flex-wrap:wrap}
+  .bench-strip button{flex:1 0 auto}
+  .bench-progress,.key-hint{text-align:left}
+  .bench-reading{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:2px 4px 4px 2px}
+  .bench-reading>.prompt{margin:0 0 8px}
+  .bench-connections{margin-inline:0}
+  .bench-secondary{text-align:left}
+  .bench-secondary .buttons{justify-content:flex-start}
+  #result,.bench-connections{max-width:none}
+  #result:empty{display:none}
+  .check-report:not([open]){block-size:auto}
+  .reference-heading{margin-bottom:8px}
+  #lesson figure{max-width:none;margin-top:0}
+  .reference-notes>.prompt{margin-top:0}
+}
 @media(max-width:760px){
   .top-bar{flex-wrap:wrap;gap:4px 8px}
   .top-bar h1{order:0;font-size:1rem}
@@ -872,15 +908,13 @@ const examText = [
     "銅線軸型礙子終端紮線。"
   ]
 ]
-function prompt(q,hidden=false) {
-  return '<div class="prompt"'+(hidden?' hidden':'')+'><p>（檢定時間：九十分鐘）</p><ol>'+
+function prompt(q,hidden=false,attributes='') {
+  return '<div class="prompt"'+attributes+(hidden?' hidden':'')+'><p>（檢定時間：九十分鐘）</p><ol>'+
     examText[questions.indexOf(q)].map(row=>'<li>'+esc(row)+'</li>').join('')+'</ol></div>';
 }
 function renderLesson() {
   const q=questions[exam.number-1], a=canonical(q);
-  const panels='<div class="panel"><div class="reference-heading"><h2>'+title(q)+'</h2>'+
-    '<a href="#mastery">熟練度 ↓</a></div>'+prompt(q)+diagram(q,a,null,true)+'</div>'+
-    '<div class="panel"><h2>三步推線</h2><ol class="flow">'+
+  const rules='<div class="panel"><h2>三步推線</h2><ol class="flow">'+
     '<li><strong>一次側</strong><br>'+primaryConfigs[q.primary].label+'。'+
     primaryConfigs[q.primary].phases.map((p,i)=>'T'+(i+1)+' 接 '+p.map(x=>['A','B','C'][x]).join('–')).join('，')+'。'+(q.primary==='delta'?'一次側 Δ 接於術科場地已預接。':'')+'</li>'+
     '<li><strong>二次側</strong><br>每具變壓器的 X3–X2 短接片已接好，不列入批改。二次側跨接 '+q.links.map(x=>nameList(x.split('-'))).join('；')+'。</li>'+
@@ -893,9 +927,11 @@ function renderLesson() {
     '<p class="muted">LA 下端串到右側上方獨立地棒。活線夾方向與實體壓接需在實作時確認。</p></div>';
   const cutRows=Object.entries(sceneFor(q).lengths).map(([edge,cm])=>
     '<tr><th scope="row">'+esc(connection(sceneFor(q),edge))+'</th><td>'+cm+'</td></tr>').join('');
-  $('#lesson').innerHTML='<div class="split">'+panels+'</div>'+
+  $('#lesson').innerHTML='<div class="reference-heading"><h2>'+title(q)+'</h2>'+
+    '<a href="#mastery">熟練度 ↓</a></div><div class="reference-workbench">'+
+    diagram(q,a,null,true)+'<div class="reference-notes">'+prompt(q)+rules+
     '<section class="panel"><h2>裁線長度</h2><table class="table"><thead><tr><th>接線</th><th>公分</th></tr></thead>'+
-    '<tbody>'+cutRows+'</tbody></table></section><section id="mastery"></section>';
+    '<tbody>'+cutRows+'</tbody></table></section></div></div><section id="mastery"></section>';
   renderMastery();
 }
 function signature(a) {
@@ -952,12 +988,12 @@ function renderExam() {
   const locked=Boolean(blitz&&exam.result);
   const disabled=condition=>condition?'disabled':'';
   const next=locked&&blitz.finished===null?'blitz-next':!blitz&&passed()?'next':null;
-  const tools='<details class="bench-secondary"'+(toolsOpen?' open':'')+'><summary>接線清單與其他操作</summary><div class="buttons">'+
+  const tools='<details class="bench-secondary"'+(toolsOpen?' open':'')+'><summary>其他操作</summary><div class="buttons">'+
     button('高壓預配','prefill','',a.prefill,disabled(locked))+
     button('清除自接線','clear','',null,disabled(locked||!editableEdges(s,a).length))+
     button('隨機盲抽','random','',null,disabled(Boolean(blitz)))+
     button('弱題優先抽考','weak','',null,disabled(Boolean(blitz)))+
-    (!blitz&&!next?button('下一題 →','next'):'')+'</div>'+wireList(s,a,locked)+'</details>';
+    (!blitz&&!next?button('下一題 →','next'):'')+'</div></details>';
   const strip='<div class="bench-strip"><div id="undo-bar">'+button('復原','undo','',null,disabled(locked||!exam.history.length))+
     '</div>'+button('清錯','clear-wrong','',null,disabled(locked||!exam.wrong.size))+
     button('頂溝','groove','top',a.groove==='top',disabled(locked)+' aria-label="頂溝紮線"')+
@@ -966,10 +1002,15 @@ function renderExam() {
       'class="action" '+disabled(locked||exam.seen.has(signature(a)))))+'</div>';
   $('#exam').innerHTML='<div id="attempt" tabindex="-1"><div class="sheet-caption"><p id="exam-title">'+
     esc(title(q)+' · '+q.type+' · '+q.supply)+'<span class="ground-summary">'+esc(q.ground)+'</span></p>'+button('原題','practice-prompt','',null,
-      'id="practice-prompt-toggle" aria-expanded="'+promptOpen+'"')+'</div>'+prompt(q,!promptOpen)+
-    diagram(q,a,exam.result,false,true)+strip+'</div>'+
+      'id="practice-prompt-toggle" aria-controls="practice-prompt" aria-expanded="'+promptOpen+'"')+'</div>'+
+    diagram(q,a,exam.result,false,true)+'<div class="bench-console">'+strip+
     '<p class="key-hint">1–6 選題 · Z 復原 · Enter 檢查／續題 · N 下一題 · T 主題</p>'+
-    renderResult()+blitzSummary()+tools;
+    '<p class="bench-progress" role="status">'+(exam.result?
+      '通過 '+exam.result.filter(item=>item.ok).length+' / '+exam.result.length+' 項':
+      '自接線 '+editableEdges(s,a).length+' 條 · '+(exam.report?'待重新檢查':'尚未檢查'))+'</p>'+
+    '<div class="bench-reading" id="bench-reading">'+prompt(q,!promptOpen,' id="practice-prompt" tabindex="0"')+renderResult()+blitzSummary()+
+    '<section class="bench-connections" aria-labelledby="connections-heading"><h2 id="connections-heading">接線清單</h2>'+
+    wireList(s,a,locked)+'</section>'+tools+'</div></div></div>';
 }
 function renderMastery() {
   $('#mastery').innerHTML='<div class="panel"><h2>熟練度</h2><p>六題全對最快用時 · '+(bestTime===null?'尚無紀錄':formatTime(bestTime))+'</p>'+
@@ -1037,7 +1078,7 @@ function undoWires() {
 function wireList(s,a,locked) {
   const fixed=s.fixed.map(([key,points])=>'<li>'+esc(connection(s,key))+
     (points?' · Δ 預配':' · 已短接')+'</li>').join('');
-  return '<ol class="wire-list">'+fixed+shownEdges(s,a).map(key=>'<li>'+esc(connection(s,key))+
+  return '<ol class="wire-list" tabindex="0" aria-labelledby="connections-heading">'+fixed+shownEdges(s,a).map(key=>'<li>'+esc(connection(s,key))+
     (a.prefill&&s.high.includes(key)?' · 預配':button('刪除','remove-wire',key,null,
       (locked?'disabled ':'')+'aria-label="刪除 '+esc(connection(s,key))+'"'))+'</li>').join('')+'</ol>';
 }
@@ -1130,11 +1171,13 @@ function activate(control,event) {
   resultOpen=$('#result')?.open??resultOpen;
   const beforeResult=exam.result;
   if (action==='select-wire') wireTap=event?.detail?{x:event.clientX,y:event.clientY}:null;
-  const wireListTop=$('.bench-secondary .wire-list')?.scrollTop??0;
+  const wireListTop=$('.bench-connections .wire-list')?.scrollTop??0;
+  const readingTop=$('#bench-reading')?.scrollTop??0;
   const reportTop=$('#result')?.scrollTop??0;
   actions[action](control.dataset.value);
   render();
-  $('.bench-secondary .wire-list')?.scrollTo(0,wireListTop);
+  $('.bench-connections .wire-list')?.scrollTo(0,wireListTop);
+  $('#bench-reading')?.scrollTo(0,['submit','practice-prompt'].includes(action)?0:readingTop);
   $('#result')?.scrollTo(0,action==='submit'?0:reportTop);
   const scroller=$('#practice-scroll');
   positionWireConfirm();
