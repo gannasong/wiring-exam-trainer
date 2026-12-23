@@ -34,7 +34,7 @@ button:disabled{opacity:.55}button:focus-visible,select:focus-visible{outline:3p
 .split{display:grid;gap:12px;align-items:start}.split>.panel{margin:0}.split+.panel{margin-top:12px}
 .table th:first-child,.table th:last-child,.table td:last-child{white-space:nowrap}
 @media(min-width:900px){.split{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
-.prompt{background:var(--bg);border:1px solid var(--edge);border-radius:6px;padding:8px 12px;margin:8px 0 12px;font-size:.9375rem;line-height:1.5}.primary-text{color:var(--accent)}.secondary-text{color:var(--purple)}.ground-text{color:var(--green)}.order-text{color:var(--amber)}
+.prompt{background:var(--bg);border-radius:6px;padding:8px 12px;margin:8px 0 12px;font-size:.9375rem;line-height:1.5}.primary-text{color:var(--accent)}.secondary-text{color:var(--purple)}.ground-text{color:var(--green)}.order-text{color:var(--amber)}
 figure{margin:10px 0 0}svg{width:100%;display:block;background:var(--panel);border:1px solid var(--edge);border-radius:10px}
 svg text{font:600 13px system-ui,sans-serif;fill:var(--ink)}svg .faint{fill:var(--muted)}
 svg .wire{fill:none;stroke:var(--muted);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
@@ -44,7 +44,7 @@ svg .missing{stroke:var(--amber);stroke-dasharray:2 6}svg .jumper{stroke-dasharr
 .legend{font-size:.85rem;margin:6px 0}.legend b{white-space:nowrap}.good{color:var(--green)}.bad{color:var(--red)}.missing-text{color:var(--amber)}
 fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8px;padding:8px}legend{font-weight:700}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));gap:8px}
-.fields label{display:grid;gap:3px;font-size:.92rem}select{appearance:none;width:100%;height:44px;padding-right:28px;background:linear-gradient(45deg,transparent 50%,var(--muted) 50%) right 14px center/5px 5px no-repeat,linear-gradient(135deg,var(--muted) 50%,transparent 50%) right 9px center/5px 5px no-repeat,var(--panel)}
+.fields label{display:grid;gap:3px;font-size:.92rem}select{width:100%;height:44px}
 .flow{margin:8px 0;padding-left:24px}.flow li{margin-bottom:9px}
 .table{border-collapse:collapse;width:100%;font-size:.875rem}.table th{background:var(--bg)}.table td,.table th{text-align:left;border-bottom:1px solid var(--edge);padding:8px 6px}
 .result-list{padding:0;list-style:none}.result-list li{padding:8px 0;border-top:1px solid var(--edge)}
@@ -64,10 +64,10 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 [hidden]{display:none!important}
 .pole-scroll{overflow:auto;max-width:100%;overscroll-behavior-inline:contain;border-radius:10px;background:var(--bg)}
 .pole.practice{width:100%}.pole-base{stroke:var(--ink);stroke-width:1.15;fill:var(--panel);stroke-linejoin:round;stroke-linecap:round}
-.pole-base text,.pole-label,.degree{stroke:var(--panel);stroke-width:2.8;paint-order:stroke}
+.pole-base text,.pole-label{stroke:var(--panel);stroke-width:2.8;paint-order:stroke}
 .pole-base .pole-shaft{stroke:var(--muted);stroke-dasharray:10 6}
-.pole .unused path{opacity:.4}.pole .pole-label{font-size:10px}.pole .pole-label.secondary{font-size:8px}
-.pole .degree{fill:var(--accent);font-size:8px}.pole .pole-wire{fill:none;stroke-width:1.9;pointer-events:none}
+.pole .pole-label{font-size:10px}.pole .pole-label.secondary{font-size:8px}
+.pole .pole-wire{fill:none;stroke-width:1.9;pointer-events:none}
 .pole .red{stroke:var(--red)}.pole .rose{stroke:var(--rose,#a51b70)}.pole .earth{stroke:var(--green)}
 .pole .purple,.legend-purple{--wire-color:var(--purple)}
 :root[data-theme="dark"]{--rose:#ff82cb;--tap:#7ccfff;--primary:#ff965d;--drop:#f4d555;--fixed:#dce4e9}
@@ -77,31 +77,22 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .pole .preset{--wire-color:var(--fixed,#24282c)}
 .pole [data-wire].tap,.pole [data-wire].orange,.pole [data-wire].yellow,.pole [data-wire].purple,.pole .preset{stroke:var(--wire-color)}
 .legend-tap,.legend-orange,.legend-yellow,.legend-purple{color:var(--wire-color)}
-.pole .cut-length{font-size:18px;font-weight:700;fill:var(--ink);stroke:var(--panel);stroke-width:4;paint-order:stroke;pointer-events:none}
+.pole .cut-length{font-size:12px;font-weight:600;fill:var(--muted);stroke:var(--panel);stroke-width:2;paint-order:stroke;pointer-events:none}
 .pole .cut-length,#lesson .table,#mastery{font-variant-numeric:tabular-nums}
 .pole .jumper{stroke-dasharray:1.5 2.6;stroke-linecap:round}
 .pole .tank-name{font-size:13px;stroke-width:3}
-.pole .degree{stroke-width:3.5}
 .pole .preset,.pole .wrong{stroke-dasharray:5 3}
 .pole .bridge-under{fill:none;stroke:var(--panel);stroke-width:6}
 .pole .splice{fill:#ec970d;stroke:var(--panel);stroke-width:.65;pointer-events:none}
 .pole .node-hit,.pole .node-hit:is([aria-pressed="true"],:focus-visible){fill:transparent;stroke:none;pointer-events:fill}
 .pole .hit-wire:focus-visible{stroke:var(--accent)}
-.pole{--metal-light:#e5e8e4;--metal-mid:#a3adaf;--metal-dark:#627178;--case-light:#d7e1dd;--case-dark:#819695;--glaze:#fff9e8;--glaze-shadow:#84989a;--hardware-edge:#4d6069;--drawing-paper:#fffcf5;--terminal-ring:#163a55}
-:root[data-theme="dark"] .pole{--metal-light:#a7b8c4;--metal-mid:#627a8c;--metal-dark:#374d61;--case-light:#718d9f;--case-dark:#354b62;--glaze:#e0eced;--glaze-shadow:#718998;--hardware-edge:#a2b7c8;--drawing-paper:#182231;--panel:var(--drawing-paper);--terminal-ring:#ffdc9e}
-.pole-base{pointer-events:none}
-.pole .engineering-metal{fill:var(--metal-fill);stroke:var(--hardware-edge)}
-.pole .engineering-rod{fill:none;stroke:var(--metal-mid);stroke-width:5}
-.pole .engineering-case{fill:var(--case-fill);stroke:var(--hardware-edge)}
-.pole .shaft-volume{opacity:.34}
-.pole .engineering-glaze{fill:var(--glaze-fill);stroke:var(--hardware-edge);stroke-width:.75}
-.pole .engineering-seam{fill:none;stroke:var(--hardware-edge);stroke-width:.8}
-.pole .engineering-highlight{fill:none;stroke:var(--metal-light);stroke-width:.8}
-.pole .engineering-shadow{fill:var(--hardware-edge);stroke:none;opacity:.16}
-.pole .engineering-rail{stroke:var(--hardware-edge);stroke-width:3.2}
-.pole .rail-highlight{stroke:var(--metal-light);stroke-width:1}
+.pole{--drawing-paper:#fffcf5;--panel:var(--drawing-paper);--terminal-ring:#163a55}
+:root[data-theme="dark"] .pole{--drawing-paper:#182231;--terminal-ring:#ffdc9e}
+.pole-base{pointer-events:none;stroke:var(--muted);fill:none}
+.pole-base text{fill:var(--muted);stroke:var(--panel)}
+.pole .unused{opacity:.32}
 .pole .equipment-name,.pole .bus-name{fill:var(--ink);font-size:11px;font-weight:700;pointer-events:none}
-.pole .equipment-name{stroke-width:3.5}
+.pole .equipment-name{fill:var(--muted);font-size:9px;font-weight:500;stroke-width:1.6}
 .pole [data-node] > :not(.node-hit){pointer-events:none}
 .pole .terminal-visual{transform-box:fill-box;transform-origin:center}
 .pole .terminal-core{fill:var(--ink);stroke:var(--drawing-paper);stroke-width:.7}
@@ -130,21 +121,16 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .session-tools [data-action="blitz"]{width:88px}
 #blitz-clock{width:76px;flex:none;font-size:.75rem;text-align:center;white-space:nowrap}
 .clock-idle{visibility:hidden}
-:root{--bg:#f4f0e7;--panel:#fffcf5;--edge:#d6cdbf;--accent:#363832;--focus:#9b510f;--lift:0 1px 2px #352a1914,0 8px 22px #352a190c;--tactile:150ms ease-out}
-:root[data-theme="dark"]{--bg:#19212c;--panel:#242f3d;--edge:#4c5b6b;--accent:#f0d1a4;--focus:#f2ad63;--lift:0 1px 2px #0004,0 8px 22px #0003}
+:root{--bg:#f4f0e7;--panel:#fffcf5;--edge:#d6cdbf;--accent:#363832;--focus:#9b510f}
+:root[data-theme="dark"]{--bg:#19212c;--panel:#242f3d;--edge:#4c5b6b;--accent:#f0d1a4;--focus:#f2ad63;}
 html{overflow-anchor:none}
 button,select{border-radius:8px}
-.panel{border-radius:14px;box-shadow:var(--lift)}
-button{transition:box-shadow var(--tactile)}
-@media(hover:hover){button:enabled:hover{box-shadow:inset 0 0 0 1px currentColor}}
-button:enabled:active{box-shadow:inset 0 2px 4px #0005}
+.panel{border-radius:14px;}
 button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #questions button[aria-pressed="true"]{opacity:1}
-.pole-scroll,svg.pole{border-radius:12px}
-.pole-scroll{box-shadow:var(--lift)}
+.pole-scroll,svg.pole{border:0;border-radius:12px}
 :root[data-theme="dark"] .pole{--muted:#b7bac0}
 .practice .hit-wire:focus-visible{stroke:var(--focus)}
-@media(prefers-reduced-motion:reduce){button{transition:none}}
 #attempt{position:relative}
 #attempt:focus{outline:none}
 .bench-console{min-width:0}
@@ -155,6 +141,14 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
 #practice-prompt-toggle{flex:none;font-size:.8125rem}
 #attempt figure{margin:0 auto;max-width:500px}
 #attempt svg{aspect-ratio:530/680}
+.practice-diagram-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:44px}
+.practice-diagram-tools .length-toggle{grid-column:2;grid-row:1 / span 2}
+.practice-diagram-tools .practice-status,.terminal-hint{grid-column:1}
+.terminal-hint{height:20px;margin:0;color:var(--muted);font-size:.8125rem}
+.length-toggle,.length-toggle[aria-pressed="true"]{background:transparent;color:var(--muted);border-color:transparent;font-size:.8125rem;font-weight:500}
+.length-toggle[aria-pressed="true"]::before{content:"✓ ";}
+.length-toggle[aria-pressed="false"]::before{content:"○ ";}
+.length-toggle{width:92px}
 .practice-status{overflow:hidden;font-size:.875rem;height:20px;margin:0;white-space:nowrap;text-overflow:ellipsis}
 .bench-strip{justify-content:center;margin:6px 0;flex-wrap:nowrap}
 #undo-bar{position:static;display:contents}
@@ -183,7 +177,7 @@ summary{cursor:pointer;padding:10px 0;min-height:44px}
 #mastery{scroll-margin-top:12px}
 #practice-prompt:focus-visible,.wire-list:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;border-radius:6px}
 @media(max-width:1023px){
-  #practice-prompt{position:absolute;z-index:2;inset:50px 0 auto;max-width:72ch;margin:0 auto;max-height:55vh;overflow:auto;background:var(--panel);box-shadow:var(--lift)}
+  #practice-prompt{position:absolute;z-index:2;inset:50px 0 auto;max-width:72ch;margin:0 auto;max-height:55vh;overflow:auto;background:var(--panel);}
 }
 @media(min-width:1024px){
   .top-bar{flex-wrap:wrap}
@@ -194,9 +188,8 @@ summary{cursor:pointer;padding:10px 0;min-height:44px}
   .sheet-caption p{white-space:normal;overflow:visible;font-weight:650;overflow-wrap:anywhere}
   .sheet-caption .ground-summary{font-weight:400}
   #attempt figure{grid-column:1;grid-row:1 / span 2;width:100%;max-width:none}
-  #practice-scroll{box-shadow:none;border:1px solid var(--edge);background:var(--panel)}
-  :root[data-theme="dark"] #practice-scroll{background:#181a1d}
-  #attempt svg{width:min(100%,calc((var(--stage-height) - 51px) * 530 / 680));margin-inline:auto;border:0;border-radius:0}
+  #practice-scroll{background:var(--panel)}
+  #attempt svg{width:min(100%,calc((var(--stage-height) - 68px) * 530 / 680));margin-inline:auto;border:0;border-radius:0}
   .bench-console{grid-column:2;min-height:0;height:100%;display:flex;flex-direction:column}
   .bench-strip{justify-content:flex-start;flex-wrap:wrap}
   .bench-strip button{flex:1 0 auto}
@@ -465,7 +458,9 @@ function gradeGraph(number,a,wrong=null) {
     else {
       const group=highKinds.some(kind=>touches(pair,kind))?'primary':touches(pair,'tank')?'tank':touches(pair,'la-bottom')?'la':
         touches(pair,'rod')||touches(pair,'bus')?'system':'primary';
-      issue(group,'不允許：'+describe(u)+' ↔ '+describe(v));
+      const directTap=touches(pair,'phase')&&touches(pair,'la-top');
+      issue(group,'不允許：'+describe(u)+' ↔ '+describe(v)+
+        (directTap?'。高壓引線應先接熔絲鏈上端，再跳接避雷器上端。':''));
       wrong?.add(key);
     }
   }
@@ -540,76 +535,41 @@ const path = (d,extra='') => '<path d="'+d+'"'+extra+'/>';
 const line = (x,y,a,b,extra) => path('M'+x+' '+y+'L'+a+' '+b,extra);
 const sceneFor=q=>scenes[questions.indexOf(q)];
 const connection=(s,key)=>key.split('-').map(id=>s.nodes[id].name).join(' ↔ ');
-function engineeringDefs(prefix) {
-  const gradient=(id,vertical,stops)=>'<linearGradient id="'+prefix+'-'+id+'"'+
-    (vertical?' x2="0" y2="1"':'')+'>'+stops.map(([offset,color])=>
-      '<stop offset="'+offset+'" stop-color="var(--'+color+')"/>').join('')+'</linearGradient>';
-  return '<defs>'+gradient('metal',true,[[0,'metal-light'],[.27,'metal-mid'],
-    [.44,'metal-light'],[.8,'metal-mid'],[1,'metal-dark']])+
-    gradient('case',false,[[0,'case-dark'],[.15,'case-light'],[.65,'case-light'],[1,'case-dark']])+
-    gradient('glaze',false,[[0,'glaze-shadow'],[.37,'glaze'],[1,'glaze-shadow']])+'</defs>';
-}
-const material=(kind,shapes)=>'<g class="engineering-'+kind+'">'+shapes+'</g>';
-function bolt(x,y) {
-  return path('M'+(x-4)+' '+y+'l2-3.5h4l2 3.5-2 3.5h-4Z',' class="engineering-metal"')+
-    line(x-1.5,y+1.5,x+1.5,y-1.5,' class="engineering-seam"');
-}
 function cutout(x,y) {
-  return material('glaze',rect(x-3,y,6,19)+[3,8,13,18].map(d=>ellipse(x,y+d,6.5,2.1)).join(''));
+  return rect(x-3,y,6,19)+[3,8,13,18].map(d=>ellipse(x,y+d,6.5,2.1)).join('');
 }
 function cosBack(x) {
-  return '<g transform="translate('+x+' 0)">'+
-    cutout(32,254)+cutout(28,289)+
-    path('M37 254Q61 246 60 268L53 301Q51 317 43 319Q33 320 31 309L37 307Q43 320 47 301L54 268Q57 254 38 260Z',' class="engineering-case"')+
-    path('M54 268l6 1-6 24-6-1Z',' class="engineering-metal"')+
-    path('M36 252l5 1v7l-5 1ZM29 305h7v6h-7Z',' class="engineering-metal"')+
-    bolt(52,300)+'</g>';
+  return '<g transform="translate('+x+' 0)">'+cutout(32,254)+cutout(28,289)+
+    path('M38 256C61 247 64 265 57 288S48 326 33 309')+'</g>';
 }
 function porcelain(x) {
-  return material('glaze',rect(x-4,254,8,39)+
-    [288,282,276,270,264,258].map(y=>path('M'+(x-4)+' '+(y-3)+'h8l4 4q-8 3-16 0Z')).join(''))+
-    material('metal',rect(x-3,250,6,5)+rect(x-3,292,6,7));
+  return rect(x-3,255,6,36)+[258,264,270,276,282,288].map(y=>ellipse(x,y,6.5,2.2)).join('')+
+    line(x,250,x,254)+line(x,292,x,299);
 }
 function transformer({x,y,phases}) {
   return phases.map((_,j)=>{
     const cx=x+(j?69:21);
-    return material('glaze',rect(cx-2,y-9,4,9)+ellipse(cx,y-4,4.5,1.7)+ellipse(cx,y-1,5.5,1.6));
-  }).join('')+material('shadow',ellipse(x+47,y+77,48,4))+
-    material('metal',rect(x+10,y+70,14,7)+rect(x+66,y+70,14,7))+
-    path('M'+(x+4)+' '+(y+4)+'h82v60q0 7-7 7h-68q-7 0-7-7Z',' class="engineering-case"')+
-    path('M'+(x+75)+' '+(y+5)+'h11v59q0 7-7 7h-5Z',' class="engineering-shadow"')+
-    path('M'+(x+8)+' '+(y+11)+'v53m0 0q0 3 4 3h63',' class="engineering-highlight"')+
-    path('M'+x+' '+y+'l6-4h79l5 4v5h-90Z',' class="engineering-metal"')+
-    [14,35,56,77].map(dx=>material('metal',ellipse(x+dx,y+17,5.3,4.2))).join('')+
-    bolt(x+45,y+55);
+    return path('M'+(cx-3.5)+' '+y+'L'+cx+' '+(y-7)+'L'+(cx+3.5)+' '+y+'M'+cx+' '+(y-7)+'v-2');
+  }).join('')+path('M'+x+' '+y+'h90v71h-90Z',' data-tank-edge=""');
 }
 function poleBase(q,s) {
   const rods=[['left',773],['right',746]].map(([id,earth])=>{
     const {x,y}=s.nodes[id];
-    const pipe=id==='right'&&q.primary==='delta'?path(presetPath([[x,y],[x,earth]],[[x,357],[x,381]]),' class="engineering-rod"'):
-      material('metal',rect(x-3,y,6,earth-y));
+    const pipe=id==='right'&&q.primary==='delta'?path(presetPath([[x,y],[x,earth]],[[x,357],[x,381]])):
+      rect(x-3,y,6,earth-y);
     return '<g data-pipe="'+id+'">'+pipe+line(x-8,earth,x+8,earth)+
       line(x-5.3,earth+4,x+5.3,earth+4)+line(x-2.5,earth+8,x+2.5,earth+8)+'</g>';
   }).join('');
-  const rail=(x,y,end,extra='')=>line(x,y,end,y,' class="engineering-rail"'+extra)+
-    line(x,y-.65,end,y-.65,' class="rail-highlight"');
-  const rails=Object.entries(phaseGeometry).map(([p,[y,x]])=>rail(70,y,516,' data-length-rail=""')+label(51,y+4,p)+
-    (s.apparatus.includes(p)?path('M'+(x-9)+' '+y+'v4q0 4 4 4h10q4 0 4-4v-4',' class="engineering-seam"'):'')).join('');
+  const rails=Object.entries(phaseGeometry).map(([p,[y,x]])=>line(70,y,516,y,' data-length-rail=""')+label(51,y+4,p)+
+    (s.apparatus.includes(p)?path('M'+(x-9)+' '+y+'v8h18v-8'):'')).join('');
   const buses=Array.from({length:4},(_,i)=>{
     const y=604+34*i;
-    return '<g'+(i>=q.lv.length?' class="unused"':'')+'>'+rail(54,y,532,' data-bus-rail=""')+
-      label(526,y-6,busName(q,i),'text-anchor="end" class="bus-name"')+'</g>';
+    return '<g'+(i>=q.lv.length?' class="unused"':'')+'>'+line(54,y,532,y,' data-bus-rail=""')+
+      (i<q.lv.length?label(526,y-6,busName(q,i),'text-anchor="end" class="bus-name"'):'')+'</g>';
   }).join('');
-  const arm=path('M109 273L114 268H478L488 277V290H109Z',' class="engineering-metal" data-length-rail=""')+
-    path('M109 273H483L488 277M483 273V290M110 287H482',' class="engineering-seam"')+
-    line(113,276,480,276,' class="engineering-highlight"')+[117,275,322,475].map(x=>bolt(x,281)).join('');
-  return '<g class="pole-base"><g class="engineering-case shaft-volume">'+rect(281,130,35,664)+'</g>'+
-    '<path class="pole-shaft" d="M281 130V794M316 130V794"/>'+rails+
-    material('shadow',rect(111,291,376,4))+arm+
-    s.apparatus.map(p=>{
-      const x=phaseGeometry[p][2];
-      return cosBack(x)+porcelain(x);
-    }).join('')+(q.primary==='delta'?rods:'')+
+  return '<g class="pole-base"><path class="pole-shaft" d="M281 130V794M316 130V794"/>'+rails+
+    s.apparatus.map(p=>cosBack(phaseGeometry[p][2])).join('')+path('M109 273H488V290H109Z',' data-length-rail=""')+
+    s.apparatus.map(p=>porcelain(phaseGeometry[p][2])).join('')+(q.primary==='delta'?rods:'')+
     s.coils.map(transformer).join('')+(q.primary==='delta'?'':rods)+buses+'</g>';
 }
 function presetPath(points,bridges) {
@@ -739,14 +699,11 @@ function poleNode(n,active,edges,peers) {
   const lx=kind==='rod'?x+(id==='left'?-28:29):x;
   const ly=kind==='secondary'?y-8:kind==='rod'?y+4:kind==='tank'?y-8:y-9;
   const selected=active&&exam.selected===id, peer=peers.has(id);
-  const badgeX=x+(kind==='la-bottom'||kind==='secondary'&&id.endsWith('3')?-10:10);
-  const badgeY=y+(kind==='secondary'?12:kind==='bus'||kind==='rod'?-6:kind==='cos-top'?-4:4);
   return '<g data-node="'+id+'">'+
     label(lx,ly,shown,'text-anchor="middle" class="pole-label '+kind+'"')+
     '<g class="terminal-visual" aria-hidden="true"><circle class="terminal-core" cx="'+x+'" cy="'+y+'" r="2.5"/>'+
     '<circle class="terminal-ring" cx="'+x+'" cy="'+y+'" r="4.3"/></g>'+
     (peer?'<circle class="connected-peer" cx="'+x+'" cy="'+y+'" r="6"/>':'')+
-    (degree>=2?label(badgeX,badgeY,String(degree),'class="degree" text-anchor="middle" data-degree="'+degree+'"'):'')+
     (active?'<rect class="node-hit" x="'+(x-8)+'" y="'+(y-8)+'" width="16" height="16" rx="3" role="button" tabindex="0" aria-label="'+
       esc(name+'，'+degree+' 條線'+(peer?'，已連接，可拆線':''))+'" aria-pressed="'+Boolean(selected)+'" data-action="terminal" data-value="'+id+'"/>':'')+
     '</g>';
@@ -756,7 +713,7 @@ function voltageCaption(q) {
   if (q.lv.length===4) return '燈力線對中性線 110V，線對線 220V。T2 X4 為 190V 高腳，僅供力線。';
   return '低壓側線對線 220V。';
 }
-let lessonLayer=0, lessonLengths=true;
+let lessonLayer=0, showLengths=true;
 const cutLabelPositions=freeze({
   'CAU-HA':[120,213],'CBU-HB':[379,222],'CCU-HC':[478,232],
   'CAD-P11':[141,377],'P12-P21':[276,400],'CCD-P21':[400,383],
@@ -773,10 +730,22 @@ function cutLabels(s,edges,layer,answer) {
 
 function positionCutLabels(svg,s) {
   const labels = [...svg.querySelectorAll('[data-length-for]')];
+  const ink = document.createElement('canvas').getContext('2d');
+  const bounds = node=>{
+    if (node.tagName!=='text') return node.getBBox();
+    const style=getComputedStyle(node);
+    ink.font=style.fontWeight+' '+style.fontSize+' '+style.fontFamily;
+    ink.textAlign={start:'left',middle:'center',end:'right'}[style.textAnchor];
+    const metrics=ink.measureText(node.textContent);
+    return {x:node.x.baseVal.getItem(0).value-metrics.actualBoundingBoxLeft,
+      y:node.y.baseVal.getItem(0).value-metrics.actualBoundingBoxAscent,
+      width:metrics.actualBoundingBoxLeft+metrics.actualBoundingBoxRight,
+      height:metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent};
+  };
   if (!labels.length) return;
   const obstacles = [...svg.querySelectorAll('text:not(.cut-length), [data-node] circle, [data-sleeve]')]
     .filter(node=>node.textContent || node.tagName!=='text').map(node=>{
-      const {x,y,width,height}=node.getBBox();
+      const {x,y,width,height}=bounds(node);
       const style=getComputedStyle(node);
       const halo=style.stroke==='none'?0:parseFloat(style.strokeWidth)/2;
       return {x:x-halo,y:y-halo,width:width+2*halo,height:height+2*halo};
@@ -789,11 +758,17 @@ function positionCutLabels(svg,s) {
   const paths = new Map([...svg.querySelectorAll('[data-wire], [data-locked], [data-fixed]')]
     .map(path=>[path.dataset.wire ?? path.dataset.locked ?? path.dataset.fixed,path]));
   const samples = new Map([...paths].map(([key,path])=>{
-    const length=path.getTotalLength(), count=Math.max(1,Math.ceil(length/5));
+    const length=path.getTotalLength(), count=Math.max(1,Math.ceil(length/1.5));
     return [key,Array.from({length:count+1},(_,i)=>path.getPointAtLength(length*i/count))];
   }));
+  const tankEdges=[...svg.querySelectorAll('[data-tank-edge]')].flatMap(path=>{
+    const {x,y,width,height}=path.getBBox();
+    return [{x,y,width,height:1},{x,y:y+height,width,height:1},
+      {x,y,width:1,height},{x:x+width,y,width:1,height}];
+  });
+  obstacles.push(...tankEdges);
   for (const node of labels) {
-    const key=node.dataset.lengthFor, path=paths.get(key), size=node.getBBox();
+    const key=node.dataset.lengthFor, path=paths.get(key), size=bounds(node);
     const halo=parseFloat(getComputedStyle(node).strokeWidth)/2;
     const padding=halo+1;
     const preferred=key==='CAD-P11'&&s.apparatus.length===2?[150,377]:
@@ -817,9 +792,9 @@ function positionCutLabels(svg,s) {
         Math.max(0,Math.min(box.x+box.width,b.x+b.width+3)-Math.max(box.x,b.x-3))*
         Math.max(0,Math.min(box.y+box.height,b.y+b.height+3)-Math.max(box.y,b.y-3)),0);
       const outside=box.x<42||box.x+box.width>568||box.y<127||box.y+box.height>803;
-      const blocked=foreign.some(p=>p.x>=box.x&&p.x<=box.x+box.width&&
-        p.y>=box.y&&p.y<=box.y+box.height);
-      return {x,y,box,score:overlaps*10+(outside||crossesRail?10000:0)+(blocked?40:0)+index*.01};
+      const blocked=foreign.some(p=>p.x>=box.x-1.5&&p.x<=box.x+box.width+1.5&&
+        p.y>=box.y-1.5&&p.y<=box.y+box.height+1.5);
+      return {x,y,box,score:overlaps*10+(outside||crossesRail?10000:0)+(blocked?10000:0)+index*.01};
     });
     const best=scored.reduce((a,b)=>b.score<a.score?b:a);
     node.setAttribute('x',best.x);
@@ -832,7 +807,7 @@ function diagram(q,a,graded=null,answer=false,interactive=false) {
   const s=sceneFor(q), edges=answer?s.solution:shownEdges(s,a);
   const editable=interactive&&!(blitz&&graded);
   const layer=answer&&tab==='lesson'?lessonLayer:0;
-  const lengths=answer?lessonLengths:interactive;
+  const lengths=showLengths&&(answer||interactive);
   const peers=new Set(interactive&&exam.selected?editableEdges(s,a).flatMap(key=>{
     const [first,second]=key.split('-');
     return first===exam.selected?[second]:second===exam.selected?[first]:[];
@@ -844,18 +819,16 @@ function diagram(q,a,graded=null,answer=false,interactive=false) {
     '已選 '+esc(s.nodes[exam.selected].name)+(peers.size?'。點紅圈拆線，點其他端點接線。':'。請點另一端接線。'):
     '點兩個端點接線。');
   const statusLine=interactive?'<p class="muted practice-status" role="status">'+
-    (blitz&&exam.result?'本題已交卷。':status)+'</p>':'';
-  const lengthToggle=answer?button('顯示學校裁線長度 (cm)','lengths','',Boolean(lengths)):'';
-  const paint=interactive?'practice-paint':'lesson-paint';
-  return '<figure>'+overlay+lengthToggle+statusLine+'<div class="pole-scroll"'+
+    (blitz&&exam.result?'本題已交卷。':status)+'</p><p class="terminal-hint" aria-hidden="true"></p>':'';
+  const lengthToggle=answer||interactive?button('顯示線長','lengths','',lengths,'class="length-toggle"'):'';
+  return '<figure>'+overlay+(interactive?'<div class="practice-diagram-tools">'+lengthToggle+statusLine+'</div>':lengthToggle)+'<div class="pole-scroll"'+
     (interactive?' id="practice-scroll"':'')+'><svg viewBox="40 125 530 680" class="pole'+
-    (interactive?' practice':'')+'" style="--metal-fill:url(#'+paint+'-metal);--case-fill:url(#'+paint+
-    '-case);--glaze-fill:url(#'+paint+'-glaze)" role="'+(interactive?'group':'img')+'" aria-label="第三站電桿接線圖">'+
-    engineeringDefs(paint)+poleBase(q,s)+poleWires(s,edges,editable?a:null,layer,graded)+
+    (interactive?' practice':'')+'" role="'+(interactive?'group':'img')+'" aria-label="第三站電桿接線圖">'+
+    poleBase(q,s)+poleWires(s,edges,editable?a:null,layer,graded)+
     s.apparatus.map(p=>{
-      const x=phaseGeometry[p][2];
-      return label(x-10,240,'避雷器','text-anchor="end" class="pole-label equipment-name"')+
-        label(x+36,307,p+' 熔絲鏈','class="pole-label equipment-name"');
+      const arrester=s.nodes['L'+p+'U'], fuse=s.nodes['C'+p+'U'];
+      return label(arrester.x-8,arrester.y-5,'避雷器','text-anchor="end" class="pole-label equipment-name" aria-label="'+esc(arrester.name)+'"')+
+        label(fuse.x+9,fuse.y+3,'熔絲鏈','class="pole-label equipment-name" aria-label="'+esc(fuse.name)+'"');
     }).join('')+
     s.coils.map(({x,y},i)=>label(x+45,y+32,'T'+(i+1),'text-anchor="middle" class="pole-label tank-name"')).join('')+
     Object.values(s.nodes).map(n=>poleNode(n,editable,[...edges,...s.fixed.map(([key])=>key)],peers)).join('')+
@@ -1164,6 +1137,15 @@ function themeLabel() {
   return dark;
 }
 themeLabel();
+function showTerminalHint(event, entering) {
+  if (event.pointerType!=='mouse'||!matchMedia('(hover:hover) and (pointer:fine)').matches) return;
+  const hit=event.target.closest('.node-hit');
+  if (!hit) return;
+  const hint=$('#attempt .terminal-hint');
+  if (hint) hint.textContent=entering?scenes[exam.number-1].nodes[hit.dataset.value].name:'';
+}
+document.addEventListener('pointerover',event=>showTerminalHint(event,true));
+document.addEventListener('pointerout',event=>showTerminalHint(event,false));
 const actions={
   tab:value=>{tab=value;},
   question:value=>{if (!blitz) start(Number(value),'specific');},
@@ -1172,7 +1154,7 @@ const actions={
   weak:()=>{tab='exam';fireWeak();},
   next:()=>{if (!blitz) start(exam.number%6+1,'sequence');},
   layer:value=>{lessonLayer=Number(value);},
-  lengths:()=>{lessonLengths=!lessonLengths;},
+  lengths:()=>{showLengths=!showLengths;},
   prefill:()=>edit({prefill:!exam.attempt.prefill}),
   undo:undoWires,
   'clear-wrong':()=>removeEdges(exam.wrong),
