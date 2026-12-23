@@ -112,8 +112,9 @@ async function traceQuestion(page, touch, question, seed, trace) {
   await act('question', String(question), '')
   assert.deepEqual(await page.locator('#attempt .prompt li').allTextContents(), prompts[question - 1])
   const pole = page.locator('#attempt svg')
-  const labels = await pole.locator('text.pole-label:is(.la-top,.la-bottom,.cos-top,.cos-bottom)').allTextContents()
-  assert.ok(labels.length > 0 && labels.every(label => label.trim() === ''), 'LA/COS labels appear in the diagram')
+  const labels = (await pole.locator('text').allTextContents()).join(' ')
+  assert.match(labels, /避雷器/)
+  assert.match(labels, /熔絲鏈/)
   assert.equal(await pole.locator('.pole-base path[d="M4 260C13 260 10 244 20 244C28 244 25 253 32 253"]').count(), 0,
     'the original black LA/COS jumper must not be in the empty pole')
   const originalFixed = await fixed.evaluateAll(nodes => nodes.map(node => node.outerHTML))

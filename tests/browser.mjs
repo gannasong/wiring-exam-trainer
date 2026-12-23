@@ -78,7 +78,7 @@ for (const [engine, options, name] of [
       assert.equal(rows.length, Object.keys(expected).length)
       assert.deepEqual(Object.fromEntries(rows), expected)
     }
-    const busType = text => text.trim().replace(/^第?\s*[1-4]\s*列?\s*/, '').replace(/^被接地$/, '接地')
+    const busType = text => text.trim()
     const checkBusRows = async (parent, i) => {
       const expected = busRows[i]
       for (const [row, type] of expected.entries()) {
@@ -90,9 +90,9 @@ for (const [engine, options, name] of [
           assert.equal(busType(label.split('，')[0]),type)
         }
       }
-      const furniture = await page.locator(parent+' .pole-base text').evaluateAll(nodes =>
-        nodes.filter(node => [599,633,667,701].includes(Number(node.getAttribute('y'))))
-          .map(node => node.textContent))
+      const furniture = await page.locator(parent+' [data-bus-rail]').evaluateAll(rails =>
+        rails.sort((a,b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+          .map(rail => rail.parentElement.querySelector('text').textContent))
       assert.deepEqual(furniture.map(busType), expected.length===3 ? [...expected,'未使用'] : expected)
     }
     const checkBusConnection = (text, type) => {

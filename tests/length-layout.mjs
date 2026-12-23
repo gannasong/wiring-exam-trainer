@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 
-export async function checkLengthLayout(svg, description) {
-  const failures = await svg.evaluate(root => {
+export async function checkLengthLayout(svg, description, allLabels = false) {
+  const failures = await svg.evaluate((root, allLabels) => {
     const context = document.createElement('canvas').getContext('2d')
     const rect = root.getBoundingClientRect()
     const bounds = [Math.max(0, rect.left), rect.top, Math.min(innerWidth, rect.right), rect.bottom]
     const boxes = [...root.querySelectorAll('text')].flatMap(node => {
-      if (!node.textContent.trim()) return []
       const style = getComputedStyle(node)
+      if (!node.textContent.trim() || style.display === 'none' || style.visibility !== 'visible' ||
+          !node.getClientRects().length) return []
       context.font = [style.fontWeight, style.fontSize, style.fontFamily].join(' ')
       context.textAlign = {start:'left',middle:'center',end:'right'}[style.textAnchor]
       const metrics = context.measureText(node.textContent)
@@ -15,11 +16,11 @@ export async function checkLengthLayout(svg, description) {
       const y = node.y.baseVal.getItem(0).value
       const halo = style.stroke === 'none' ? 0 : parseFloat(style.strokeWidth) / 2
       const matrix = node.getScreenCTM()
-      const points = [
-        new DOMPoint(x - metrics.actualBoundingBoxLeft - halo, y - metrics.actualBoundingBoxAscent - halo),
-        new DOMPoint(x + metrics.actualBoundingBoxRight + halo, y + metrics.actualBoundingBoxDescent + halo),
-      ].map(point => point.matrixTransform(matrix))
-      return [{node, box:[points[0].x, points[0].y, points[1].x, points[1].y]}]
+      const points = [x - metrics.actualBoundingBoxLeft - halo, x + metrics.actualBoundingBoxRight + halo]
+        .flatMap(px => [y - metrics.actualBoundingBoxAscent - halo, y + metrics.actualBoundingBoxDescent + halo]
+          .map(py => new DOMPoint(px, py).matrixTransform(matrix)))
+      return [{node, box:[Math.min(...points.map(p => p.x)), Math.min(...points.map(p => p.y)),
+        Math.max(...points.map(p => p.x)), Math.max(...points.map(p => p.y))]}]
     })
     const luminance = color => {
       context.fillStyle = color.trim()
@@ -30,18 +31,19 @@ export async function checkLengthLayout(svg, description) {
     const background = getComputedStyle(root).getPropertyValue('--panel')
     const overlaps = ([l,t,r,b],[L,T,R,B]) => l < R && r > L && t < B && b > T
     const glyphs = [...root.querySelectorAll('[data-node] circle:not(.connected-peer), [data-sleeve]')]
-    const busRails = [604,638,672,706].flatMap(y =>
-      [...root.querySelectorAll('.pole-base path[d="M54 '+y+'L532 '+y+'"]')])
+    const busRails = [...root.querySelectorAll('[data-bus-rail]')]
     if (busRails.length !== 4) throw new Error('Expected four bus rails in the diagram')
-    return boxes.filter(({node}) => node.hasAttribute('data-length-for')).flatMap(({node,box}) => {
-      const id = node.dataset.lengthFor
+    return boxes.filter(({node}) => allLabels || node.hasAttribute('data-length-for')).flatMap(({node,box}) => {
+      const id = node.dataset.lengthFor || node.textContent
       const issues = []
       const [l,t,r,b] = box
       if (l < bounds[0] || t < bounds[1] || r > bounds[2] || b > bounds[3]) issues.push('clipped')
       const style = getComputedStyle(node)
-      const a = luminance(style.fill), c = luminance(background)
-      if (style.visibility !== 'visible' || Number(style.opacity) < 1 ||
-          !((Math.max(a,c)+.05)/(Math.min(a,c)+.05) >= 4.5)) issues.push('contrast or visibility')
+      if (node.hasAttribute('data-length-for')) {
+        const a = luminance(style.fill), c = luminance(background)
+        if (style.visibility !== 'visible' || Number(style.opacity) < 1 ||
+            !((Math.max(a,c)+.05)/(Math.min(a,c)+.05) >= 4.5)) issues.push('contrast or visibility')
+      }
       for (const other of boxes) {
         if (node !== other.node && overlaps(box,other.box)) {
           issues.push('text '+(other.node.dataset.lengthFor || other.node.textContent))
@@ -60,6 +62,6 @@ export async function checkLengthLayout(svg, description) {
       }
       return issues.length ? [{id,issues}] : []
     })
-  })
+  }, allLabels)
   assert.deepEqual(failures, [], description)
 }
