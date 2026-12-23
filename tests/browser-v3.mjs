@@ -53,7 +53,7 @@ async function layout(page, press, shot) {
     return faults
   })
   assert.deepEqual(problems, [])
-  assert.equal(await page.locator('#exam :is(#mastery,#answer,[data-length-for],[data-action="lengths"],.legend,table)').count(), 0)
+  assert.equal(await page.locator('#exam :is(#mastery,#answer,[data-length-for],.legend,table)').count(), 0)
   await shot('Light practice')
   await press(questionButton(page, 4))
   const caption = await page.locator('#exam-title').evaluate(node =>
@@ -226,6 +226,8 @@ async function run() {
     .replace('B 熔絲鏈接 T2 右套管、C 熔絲鏈接 T2 左套管', 'COS2→T2右、COS3→T2左')
     .replace('依共用相配置熔絲鏈引線', '依共用相配置 COS 引線')
     .replace('官方工作規則：避雷器下端串接', '官方工作規則：LA 下端串接')
+    .replace("      const directTap=touches(pair,'phase')&&touches(pair,'la-top');\n", '')
+    .replace("+\n        (directTap?'。高壓引線應先接熔絲鏈上端，再跳接避雷器上端。':'')", '')
     .replace(/const rowsFor = [\s\S]*?(?=const countFor = )/, '')
     .replace(/\n(?=const measuredSecondary =|function poleScene\()[\s\S]*?(?=\nconst scenes=)/, '')
   assert.equal(gradingDomain(html), gradingDomain(base), 'standalone HTML preserves grading domain bytes')

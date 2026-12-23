@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
-export async function checkLengthLayout(svg, description, allLabels = false) {
-  const failures = await svg.evaluate((root, allLabels) => {
+export async function checkLengthLayout(svg, description, allLabels = false, lean = false) {
+  const failures = await svg.evaluate((root, { allLabels, lean }) => {
     const context = document.createElement('canvas').getContext('2d')
     const rect = root.getBoundingClientRect()
     const bounds = [Math.max(0, rect.left), rect.top, Math.min(innerWidth, rect.right), rect.bottom]
@@ -43,6 +43,37 @@ export async function checkLengthLayout(svg, description, allLabels = false) {
       return (Math.max(l-x,0,x-r)/(g.width/2+radius))**2 +
         (Math.max(t-y,0,y-b)/(g.height/2+radius))**2 < 1
     }
+    const routes = lean ? [...root.querySelectorAll('path:is([data-wire],[data-fixed],[data-locked])')]
+      .map(path => {
+        const key = path.dataset.wire || path.dataset.fixed || path.dataset.locked
+        const matrix = path.getScreenCTM()
+        const scale = Math.hypot(matrix.a, matrix.b)
+        const style = getComputedStyle(path)
+        const stroke = parseFloat(style.strokeWidth) *
+          (style.vectorEffect === 'non-scaling-stroke' ? 1 : scale) / 2
+        const length = path.getTotalLength()
+        const steps = Math.max(1, Math.ceil(length * scale * 3))
+        const points = Array.from({length: steps + 1}, (_, i) =>
+          path.getPointAtLength(length * i / steps).matrixTransform(matrix))
+        return { key, stroke, points }
+      }) : []
+    const hardware = lean ? [...root.querySelectorAll('.pole-base :is(path,rect,circle,ellipse,polygon)')]
+      .filter(shape => !shape.closest('[data-pipe],[data-bus-rail],[data-length-rail]') &&
+        shape.getBBox().height < root.viewBox.baseVal.height / 2)
+      .map(shape => ({ shape, rect: shape.getBoundingClientRect(), style: getComputedStyle(shape),
+        inverse: shape.getScreenCTM().inverse() })) : []
+    const touches = ([left, top, right, bottom], points, radius) => points.some(({x,y}) =>
+      Math.hypot(Math.max(left-x, 0, x-right), Math.max(top-y, 0, y-bottom)) <= radius)
+    const hardwareContact = ([left, top, right, bottom], {shape, rect, style, inverse}) => {
+      if (!overlaps([left,top,right,bottom], [rect.left-1,rect.top-1,rect.right+1,rect.bottom+1])) return false
+      const cols = Math.max(1, Math.ceil((right-left)*3)), rows = Math.max(1, Math.ceil((bottom-top)*3))
+      for (let i = 0; i <= cols; i++) for (let j = 0; j <= rows; j++) {
+        const point = new DOMPoint(left+(right-left)*i/cols, top+(bottom-top)*j/rows).matrixTransform(inverse)
+        if (style.stroke !== 'none' && shape.isPointInStroke(point)) return true
+        if (style.fill !== 'none' && shape.isPointInFill(point)) return true
+      }
+      return false
+    }
     return boxes.filter(({node}) => allLabels || node.hasAttribute('data-length-for')).flatMap(({node,box,ink}) => {
       const id = node.dataset.lengthFor || node.textContent
       const issues = []
@@ -53,6 +84,21 @@ export async function checkLengthLayout(svg, description, allLabels = false) {
         const a = luminance(style.fill), c = luminance(background)
         if (style.visibility !== 'visible' || Number(style.opacity) < 1 ||
             !((Math.max(a,c)+.05)/(Math.min(a,c)+.05) >= 4.5)) issues.push('contrast or visibility')
+      }
+      if (lean && (node.hasAttribute('data-length-for') || /熔絲鏈|避雷器/.test(node.textContent))) {
+        const own = routes.find(route => route.key === node.dataset.lengthFor)
+        if (node.hasAttribute('data-length-for') && (!own || !touches(box, own.points, own.stroke + 24 * Math.hypot(root.getScreenCTM().a, root.getScreenCTM().b)))) {
+          issues.push('not adjacent to its own route')
+        }
+        if (own && touches(ink, own.points, 0)) issues.push('own route crosses ink')
+        for (const {key, stroke, points} of routes) {
+          if (key !== node.dataset.lengthFor && touches(box, points, stroke)) {
+            issues.push('foreign wire ' + key + (touches(ink, points, 0) ? ' (centerline crosses ink)' : ' (stroke meets halo)'))
+          }
+        }
+        const obstacle = hardware.find(item => hardwareContact(box, item))
+        if (obstacle) issues.push('equipment shape ' + obstacle.shape.outerHTML.slice(0, 140) +
+          (hardwareContact(ink, obstacle) ? ' (ink bounds)' : ' (halo bounds)'))
       }
       for (const other of boxes) {
         if (node !== other.node && overlaps(box,other.box)) {
@@ -76,6 +122,6 @@ export async function checkLengthLayout(svg, description, allLabels = false) {
       }
       return issues.length ? [{id,issues}] : []
     })
-  }, allLabels)
+  }, { allLabels, lean })
   assert.deepEqual(failures, [], description)
 }

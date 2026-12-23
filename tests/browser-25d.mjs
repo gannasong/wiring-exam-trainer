@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { questionButton, pressDisclosed } from './browser-v3.mjs'
 import { checkLengthLayout } from './length-layout.mjs'
 import { busRows } from './lengths.mjs'
+import { checkFlatDrawing, checkHighLengths, checkHoverName, checkLengthToggle, drawHighLeads, finishQ3 } from './lean-schematic.mjs'
 
 const target = process.env.TRAINER_TARGET ?? 'index.html'
 const url = target.startsWith('https:') ? new URL(target).href : pathToFileURL(resolve(target)).href
@@ -17,8 +18,8 @@ async function checkNames(page, svg, parent, question) {
   const expected = busRows[question - 1]
   const railNames = await svg.locator('[data-bus-rail]').evaluateAll(rails => rails
     .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
-    .map(rail => rail.parentElement.querySelector('text')?.textContent.trim()))
-  assert.deepEqual(railNames, expected.length === 3 ? [...expected, '未使用'] : expected)
+    .map(rail => rail.parentElement.querySelector('text')?.textContent.trim()).filter(Boolean))
+  assert.deepEqual(railNames, expected)
   const labels = await page.locator(parent).evaluate(node => [
     node.innerText, ...[...node.querySelectorAll('text,[aria-label],[title]')]
       .filter(label => label.getClientRects().length)
@@ -166,14 +167,30 @@ for (const [engine, options, name] of [
         await press(action(page, 'tab', mode))
         for (const question of [1, 2, 3, 4, 5, 6]) {
           await press(questionButton(page, question))
-          if (mode === 'exam' && await action(page, 'prefill').getAttribute('aria-pressed') !== 'true') {
-            await pressDisclosed(action(page, 'prefill'), press)
-          }
           await page.evaluate(() => scrollTo(0, 0))
           const svg = page.locator(parent + ' svg.pole')
           const label = [name, theme, mode, 'Q' + question].join(' ')
+          if (mode === 'exam') {
+            const prefill = action(page, 'prefill')
+            if (await prefill.getAttribute('aria-pressed') === 'true') await pressDisclosed(prefill, press)
+            await record(label + ' Chinese hover names', () => checkHoverName(page, svg, options.hasTouch))
+            await record(label + ' manual high leads', async () => {
+              await drawHighLeads(page, svg, question, options.hasTouch)
+              if (process.env.TRAINER_SHOTS && question === 3 && theme === 'light') {
+                await page.screenshot({ path: join(process.env.TRAINER_SHOTS, label + ' manual HV.png') })
+              }
+              await checkHighLengths(svg, question)
+            })
+            await record(label + ' manual geometry', () => checkLengthLayout(svg, label, true, true))
+            await record(label + ' manual length toggle', () => checkLengthToggle(svg, options.hasTouch))
+            while (await action(page, 'undo').isEnabled()) await press(action(page, 'undo'))
+            await pressDisclosed(prefill, press)
+          }
+          await record(label + ' prefill or reference high lengths', () => checkHighLengths(svg, question))
+          await record(label + ' flat drawing', () => checkFlatDrawing(svg, question))
           await record(label + ' names', () => checkNames(page, svg, parent, question))
-          await record(label + ' geometry', () => checkLengthLayout(svg, label, true))
+          await record(label + ' geometry', () => checkLengthLayout(svg, label, true, true))
+          await record(label + ' length toggle', () => checkLengthToggle(svg, options.hasTouch))
           await record(label + ' layout', () => checkWorkbench(page, svg, mode, options.hasTouch))
           if (process.env.TRAINER_SHOTS && [1, 6].includes(question)) {
             await mkdir(process.env.TRAINER_SHOTS, { recursive: true })
@@ -182,6 +199,37 @@ for (const [engine, options, name] of [
         }
       }
     }
+    await record(name + ' Q3 full manual solution 7/7', async () => {
+      if (await page.locator('html').getAttribute('data-theme') !== 'light') await press(page.locator('#theme'))
+      await press(action(page, 'tab', 'exam'))
+      await press(questionButton(page, 2))
+      await press(questionButton(page, 3))
+      const prefill = action(page, 'prefill')
+      if (await prefill.getAttribute('aria-pressed') === 'true') await pressDisclosed(prefill, press)
+      const svg = page.locator('#attempt svg')
+      await drawHighLeads(page, svg, 3, options.hasTouch)
+      await finishQ3(svg, options.hasTouch)
+      await checkHighLengths(svg, 3)
+      await press(action(page, 'groove', 'top'))
+      await press(action(page, 'submit'))
+      assert.match(await page.locator('#attempt').getByText(/通過 7 \/ 7 項/).innerText(), /通過 7 \/ 7 項/)
+      assert.equal(await page.locator('#attempt #result li.good').count(), 7)
+      if (process.env.TRAINER_SHOTS) {
+        await page.evaluate(() => scrollTo(0, 0))
+        await page.screenshot({ path: join(process.env.TRAINER_SHOTS, name + ' light exam Q3 full manual 7 of 7.png') })
+      }
+      await record(name + ' Q3 full manual geometry', () => checkLengthLayout(svg, name + ' full Q3', true, true))
+    })
+    await record(name + ' direct arrester wiring feedback', async () => {
+      await press(action(page, 'tab', 'exam'))
+      await press(questionButton(page, 2))
+      await press(questionButton(page, 3))
+      const prefill = action(page, 'prefill')
+      if (await prefill.getAttribute('aria-pressed') === 'true') await pressDisclosed(prefill, press)
+      await drawHighLeads(page, page.locator('#attempt svg'), 3, options.hasTouch, true)
+      await press(action(page, 'submit'))
+      assert.match(await page.locator('#exam').innerText(), /高壓引線應先接熔絲鏈上端，再跳接避雷器上端/)
+    })
     await record(name + ' terminal feedback under reduced motion', () => terminalFeedback(page, options.hasTouch,
       process.env.TRAINER_SHOTS && join(process.env.TRAINER_SHOTS, name + ' dark selected.png')))
     await page.emulateMedia({ reducedMotion: 'no-preference' })

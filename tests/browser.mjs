@@ -93,8 +93,8 @@ for (const [engine, options, name] of [
       }
       const furniture = await page.locator(parent+' [data-bus-rail]').evaluateAll(rails =>
         rails.sort((a,b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
-          .map(rail => rail.parentElement.querySelector('text').textContent))
-      assert.deepEqual(furniture.map(busType), expected.length===3 ? [...expected,'未使用'] : expected)
+          .map(rail => rail.parentElement.querySelector('text')?.textContent).filter(Boolean))
+      assert.deepEqual(furniture.map(busType), expected)
     }
     const checkBusConnection = (text, type) => {
       const parts = text.split('↔').map(busType)
@@ -333,7 +333,7 @@ for (const [engine, options, name] of [
       await checkBusRows('#attempt',i)
       assert.equal(await page.locator('#attempt .practice-status').innerText(),'點兩個端點接線。')
       assert.equal(await page.locator('#attempt [data-action="zoom"], #attempt [data-action="layer"]').count(),0)
-      assert.equal(await control('lengths').count(),0)
+      assert.equal(await control('lengths').getAttribute('aria-pressed'),'true')
       assert.equal(await page.locator('#attempt [data-length-for]').count(),0)
       assert.equal(await questionButton(page,i+1).getAttribute('aria-pressed'),'true')
       await layout()
@@ -374,7 +374,8 @@ for (const [engine, options, name] of [
     await nodeWire('G1-left')
     await nodeWire('R0-left')
     for (const id of ['CAU','14','left']) {
-      assert.equal(await page.locator('#attempt [data-node="'+id+'"] [data-degree]').textContent(),'2')
+      assert.match(await pin(id).getAttribute('aria-label'),/2 條線/)
+      assert.equal(await page.locator('#attempt [data-node="'+id+'"] [data-degree]').count(),0)
     }
     await press(pin('14'))
     assert.equal(await pin('14').getAttribute('aria-pressed'),'true')
@@ -574,7 +575,7 @@ for (const [engine, options, name] of [
       await assertPrompt('#attempt',i)
       assert.ok(await page.locator('#blitz-clock').isVisible())
       assert.doesNotMatch(await page.locator('#attempt figcaption').allTextContents().then(parts=>parts.join(' ')),/110V|190V|220V|380V/)
-      assert.equal(await control('lengths').count(),0)
+      assert.equal(await control('lengths').getAttribute('aria-pressed'),'true')
       await checkFixed(i)
       assert.equal(await page.locator('#attempt path.rose').count(),0)
       if (round!==0) await solve(i)
