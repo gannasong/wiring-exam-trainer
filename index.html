@@ -80,12 +80,12 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .pole .cut-length{font-size:18px;font-weight:700;fill:var(--ink);stroke:var(--panel);stroke-width:4;paint-order:stroke;pointer-events:none}
 .pole .cut-length,#lesson .table,#mastery{font-variant-numeric:tabular-nums}
 .pole .jumper{stroke-dasharray:1.5 2.6;stroke-linecap:round}
-.pole .tank-name{font-size:13px;stroke-width:4}
+.pole .tank-name{font-size:13px;stroke-width:3}
 .pole .degree{stroke-width:3.5}
 .pole .preset,.pole .wrong{stroke-dasharray:5 3}
 .pole .bridge-under{fill:none;stroke:var(--panel);stroke-width:6}
 .pole .splice{fill:#ec970d;stroke:var(--panel);stroke-width:.65;pointer-events:none}
-.pole .node-hit{fill:transparent;stroke:transparent}.pole .node-hit[aria-pressed="true"]{fill:var(--accent);fill-opacity:.3}
+.pole .node-hit,.pole .node-hit:is([aria-pressed="true"],:focus-visible){fill:transparent;stroke:none;pointer-events:fill}
 .pole .hit-wire:focus-visible{stroke:var(--accent)}
 .pole{--metal-light:#e5e8e4;--metal-mid:#a3adaf;--metal-dark:#627178;--case-light:#d7e1dd;--case-dark:#819695;--glaze:#fff9e8;--glaze-shadow:#84989a;--hardware-edge:#4d6069;--drawing-paper:#fffcf5;--terminal-ring:#163a55}
 :root[data-theme="dark"] .pole{--metal-light:#a7b8c4;--metal-mid:#627a8c;--metal-dark:#374d61;--case-light:#718d9f;--case-dark:#354b62;--glaze:#e0eced;--glaze-shadow:#718998;--hardware-edge:#a2b7c8;--drawing-paper:#182231;--panel:var(--drawing-paper);--terminal-ring:#ffdc9e}
@@ -102,12 +102,13 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .pole .rail-highlight{stroke:var(--metal-light);stroke-width:1}
 .pole .equipment-name,.pole .bus-name{fill:var(--ink);font-size:11px;font-weight:700;pointer-events:none}
 .pole .equipment-name{stroke-width:3.5}
-.pole .terminal-visual{pointer-events:none;transform-box:fill-box;transform-origin:center}
+.pole [data-node] > :not(.node-hit){pointer-events:none}
+.pole .terminal-visual{transform-box:fill-box;transform-origin:center}
 .pole .terminal-core{fill:var(--ink);stroke:var(--drawing-paper);stroke-width:.7}
 .pole .terminal-ring{fill:none;stroke:var(--terminal-ring);stroke-width:1.4;opacity:0}
 .pole [data-node]:has(.node-hit:is([aria-pressed="true"],:focus-visible)) .terminal-visual{transform:scale(1.45)}
 .pole [data-node]:has(.node-hit:is([aria-pressed="true"],:focus-visible)) .terminal-ring{opacity:1}
-.pole .node-hit[aria-pressed="true"]:not(:focus-visible){fill:transparent;stroke:transparent}
+.pole [data-node]:has(.node-hit:focus-visible) .terminal-ring{stroke:var(--focus);stroke-width:2}
 @media(hover:hover) and (pointer:fine){
   .pole [data-node]:has(.node-hit:hover) .terminal-visual{transform:scale(1.45)}
   .pole [data-node]:has(.node-hit:hover) .terminal-ring{opacity:1}
@@ -142,7 +143,7 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
 .pole-scroll,svg.pole{border-radius:12px}
 .pole-scroll{box-shadow:var(--lift)}
 :root[data-theme="dark"] .pole{--muted:#b7bac0}
-.practice .node-hit:focus-visible,.practice .hit-wire:focus-visible{stroke:var(--focus)}
+.practice .hit-wire:focus-visible{stroke:var(--focus)}
 @media(prefers-reduced-motion:reduce){button{transition:none}}
 #attempt{position:relative}
 #attempt:focus{outline:none}
@@ -736,13 +737,13 @@ function poleNode(n,active,edges,peers) {
   const shown=kind==='secondary'?name.slice(3):kind==='bus'?'':kind==='tank'?'外殼':
     kind==='rod'?(id==='left'?'左下共用':'右上獨立'):'';
   const lx=kind==='rod'?x+(id==='left'?-28:29):x;
-  const ly=kind==='secondary'?y-6:kind==='rod'?y+4:kind==='bus'?y+14:kind==='tank'?(y===500?y-4:y-7):y-9;
+  const ly=kind==='secondary'?y-8:kind==='rod'?y+4:kind==='tank'?y-8:y-9;
   const selected=active&&exam.selected===id, peer=peers.has(id);
-  const badgeX=x+(kind==='la-bottom'||kind==='secondary'&&id.endsWith('3')?-9:kind==='cos-top'?10:8);
-  const badgeY=y+(kind==='secondary'?7:kind==='bus'||kind==='rod'?-5:kind==='cos-top'?-4:3);
+  const badgeX=x+(kind==='la-bottom'||kind==='secondary'&&id.endsWith('3')?-10:10);
+  const badgeY=y+(kind==='secondary'?12:kind==='bus'||kind==='rod'?-6:kind==='cos-top'?-4:4);
   return '<g data-node="'+id+'">'+
     label(lx,ly,shown,'text-anchor="middle" class="pole-label '+kind+'"')+
-    '<g class="terminal-visual" aria-hidden="true"><circle class="terminal-core" cx="'+x+'" cy="'+y+'" r="2.8"/>'+
+    '<g class="terminal-visual" aria-hidden="true"><circle class="terminal-core" cx="'+x+'" cy="'+y+'" r="2.5"/>'+
     '<circle class="terminal-ring" cx="'+x+'" cy="'+y+'" r="4.3"/></g>'+
     (peer?'<circle class="connected-peer" cx="'+x+'" cy="'+y+'" r="6"/>':'')+
     (degree>=2?label(badgeX,badgeY,String(degree),'class="degree" text-anchor="middle" data-degree="'+degree+'"'):'')+
@@ -856,7 +857,7 @@ function diagram(q,a,graded=null,answer=false,interactive=false) {
       return label(x-10,240,'避雷器','text-anchor="end" class="pole-label equipment-name"')+
         label(x+36,307,p+' 熔絲鏈','class="pole-label equipment-name"');
     }).join('')+
-    s.coils.map(({x,y},i)=>label(x+45,y+(q.primary==='delta'?42:37),'T'+(i+1),'text-anchor="middle" class="pole-label tank-name"')).join('')+
+    s.coils.map(({x,y},i)=>label(x+45,y+32,'T'+(i+1),'text-anchor="middle" class="pole-label tank-name"')).join('')+
     Object.values(s.nodes).map(n=>poleNode(n,editable,[...edges,...s.fixed.map(([key])=>key)],peers)).join('')+
     (lengths?cutLabels(s,edges,layer,answer):'')+
     '</svg></div>'+confirmWire+(answer?'<figcaption class="legend"><b class="legend-tap">淺藍：高壓引線</b> · <b class="legend-rose">玫紅：熔絲鏈跳接避雷器</b> · '+
