@@ -540,7 +540,7 @@ function cutout(x,y) {
 }
 function cosBack(x) {
   return '<g transform="translate('+x+' 0)">'+cutout(32,254)+cutout(28,289)+
-    path('M38 256C61 247 64 265 57 288S48 326 33 309')+'</g>';
+    path('M38 256C61 247 64 265 57 288S48 326 33 309',' data-fuse-outline=""')+'</g>';
 }
 function porcelain(x) {
   return rect(x-3,255,6,36)+[258,264,270,276,282,288].map(y=>ellipse(x,y,6.5,2.2)).join('')+
@@ -716,6 +716,7 @@ function voltageCaption(q) {
 let lessonLayer=0, showLengths=true;
 const cutLabelPositions=freeze({
   'CAU-HA':[120,213],'CBU-HB':[379,222],'CCU-HC':[478,232],
+  '11-34':[231,468],
   'CAD-P11':[141,377],'P12-P21':[276,400],'CCD-P21':[400,383],
   'CBD-P22':[375,355],'LAD-LBD':[223,321],'LBD-LCD':[395,321],'LAD-LCD':[271,321],
 });
@@ -757,10 +758,27 @@ function positionCutLabels(svg,s) {
   });
   const paths = new Map([...svg.querySelectorAll('[data-wire], [data-locked], [data-fixed]')]
     .map(path=>[path.dataset.wire ?? path.dataset.locked ?? path.dataset.fixed,path]));
-  const samples = new Map([...paths].map(([key,path])=>{
-    const length=path.getTotalLength(), count=Math.max(1,Math.ceil(length/1.5));
-    return [key,Array.from({length:count+1},(_,i)=>path.getPointAtLength(length*i/count))];
-  }));
+  const matrix=svg.getScreenCTM();
+  const scale=Math.hypot(matrix.a,matrix.b);
+  const sampleStroke=path=>{
+    const length=path.getTotalLength(), count=Math.max(1,Math.ceil(length));
+    const style=getComputedStyle(path);
+    const radius=parseFloat(style.strokeWidth)/2/(style.vectorEffect==='non-scaling-stroke'?scale:1);
+    const local=matrix.inverse().multiply(path.getScreenCTM());
+    return {radius:radius+length/count/2,
+      points:Array.from({length:count+1},(_,i)=>path.getPointAtLength(length*i/count).matrixTransform(local))};
+  };
+  const routes=new Map([...paths].map(([key,path])=>[key,sampleStroke(path)]));
+  const hardware=Array.from(svg.querySelectorAll('[data-fuse-outline], [data-tank-edge]'),sampleStroke);
+  const strokes=[...routes.values(),...hardware];
+  const meetsStroke=(box,{points,radius},extra=0)=>{
+    const limit=(radius+extra)**2;
+    return points.some(({x,y})=>{
+      const dx=Math.max(box.x-x,0,x-box.x-box.width);
+      const dy=Math.max(box.y-y,0,y-box.y-box.height);
+      return dx*dx+dy*dy<=limit;
+    });
+  };
   const tankEdges=[...svg.querySelectorAll('[data-tank-edge]')].flatMap(path=>{
     const {x,y,width,height}=path.getBBox();
     return [{x,y,width,height:1},{x,y:y+height,width,height:1},
@@ -775,14 +793,13 @@ function positionCutLabels(svg,s) {
       key==='CCD-P21'&&s.apparatus.length===3?[462,365]:cutLabelPositions[key];
     const routeLength=path.getTotalLength();
     const candidates=preferred?[preferred]:[];
-    for (const offset of [13,20,27,35]) {
+    for (const offset of [13,20,10,16,24,27,35]) {
       for (const fraction of [.5,.35,.65,.2,.8,.12,.88]) {
         const point=path.getPointAtLength(routeLength*fraction);
         candidates.push([point.x+offset,point.y+5],[point.x-offset,point.y+5],
           [point.x,point.y-offset],[point.x,point.y+offset+5]);
       }
     }
-    const foreign=[...samples].filter(([wire])=>wire!==key).flatMap(([,points])=>points);
     const scored=candidates.map(([x,y],index)=>{
       const box={x:x+size.x-padding,y:y+size.y-padding,
         width:size.width+2*padding,height:size.height+2*padding};
@@ -792,9 +809,9 @@ function positionCutLabels(svg,s) {
         Math.max(0,Math.min(box.x+box.width,b.x+b.width+3)-Math.max(box.x,b.x-3))*
         Math.max(0,Math.min(box.y+box.height,b.y+b.height+3)-Math.max(box.y,b.y-3)),0);
       const outside=box.x<42||box.x+box.width>568||box.y<127||box.y+box.height>803;
-      const blocked=foreign.some(p=>p.x>=box.x-1.5&&p.x<=box.x+box.width+1.5&&
-        p.y>=box.y-1.5&&p.y<=box.y+box.height+1.5);
-      return {x,y,box,score:overlaps*10+(outside||crossesRail?10000:0)+(blocked?10000:0)+index*.01};
+      const blocked=strokes.some(stroke=>meetsStroke(box,stroke));
+      const detached=!meetsStroke(box,routes.get(key),23);
+      return {x,y,box,score:overlaps*10+(outside||crossesRail?10000:0)+(blocked?10000:0)+(detached?1000:0)+index*.01};
     });
     const best=scored.reduce((a,b)=>b.score<a.score?b:a);
     node.setAttribute('x',best.x);
@@ -828,7 +845,7 @@ function diagram(q,a,graded=null,answer=false,interactive=false) {
     s.apparatus.map(p=>{
       const arrester=s.nodes['L'+p+'U'], fuse=s.nodes['C'+p+'U'];
       return label(arrester.x-8,arrester.y-5,'避雷器','text-anchor="end" class="pole-label equipment-name" aria-label="'+esc(arrester.name)+'"')+
-        label(fuse.x+9,fuse.y+3,'熔絲鏈','class="pole-label equipment-name" aria-label="'+esc(fuse.name)+'"');
+        label(fuse.x+10,fuse.y-20,'熔絲鏈','class="pole-label equipment-name" aria-label="'+esc(fuse.name)+'"');
     }).join('')+
     s.coils.map(({x,y},i)=>label(x+45,y+32,'T'+(i+1),'text-anchor="middle" class="pole-label tank-name"')).join('')+
     Object.values(s.nodes).map(n=>poleNode(n,editable,[...edges,...s.fixed.map(([key])=>key)],peers)).join('')+
