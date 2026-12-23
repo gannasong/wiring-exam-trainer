@@ -495,11 +495,12 @@ for (const [engine, options, name] of [
     await tab('lesson')
     await press(questionButton(page, 2))
     const colors=()=>page.locator('#lesson .pole').evaluate(svg=>{
-      const selectors=['.rose','.tap','.orange','.yellow','.red','.purple','.earth']
+      const selectors=['.rose','.tap','.orange','.yellow','.red','.purple','.earth','path.jumper']
       const background=getComputedStyle(svg).getPropertyValue('--panel').trim()
       const context=document.createElement('canvas').getContext('2d')
       context.fillStyle=background
-      return [context.fillStyle,...selectors.map(selector=>getComputedStyle(svg.querySelector(selector)).stroke)]
+      const terminal=getComputedStyle(svg.querySelector('[data-node="13"] circle')).fill
+      return [context.fillStyle,...selectors.map(selector=>getComputedStyle(svg.querySelector(selector)).stroke),terminal]
     })
     const luminance=channels=>channels.reduce((sum,value,i)=>{
       const s=value/255
@@ -566,7 +567,8 @@ for (const [engine, options, name] of [
     assert.equal(await page.locator('#mastery [data-stat]').count(),6)
     assert.ok((await page.locator('#mastery').innerText()).includes(best))
     assert.ok((await page.locator('#mastery [data-stat] progress').evaluateAll(items=>items.some(p=>p.value>0))))
-    await act('weak','','#mastery')
+    await tab('exam')
+    await act('weak')
     assert.equal(await page.locator('#attempt').isVisible(),true)
     await assertPrompt('#attempt',await activeIndex())
     assert.deepEqual(errors,[])

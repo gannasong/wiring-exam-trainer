@@ -55,6 +55,10 @@ async function layout(page, press, shot) {
   assert.deepEqual(problems, [])
   assert.equal(await page.locator('#exam :is(#mastery,#answer,[data-length-for],[data-action="lengths"],.legend,table)').count(), 0)
   await shot('Light practice')
+  await press(questionButton(page, 4))
+  const caption = await page.locator('#exam-title').evaluate(node =>
+    ({ available: node.clientWidth, required: node.scrollWidth }))
+  assert.ok(caption.required <= caption.available, JSON.stringify(caption))
 }
 
 async function promptAndReference(page, press, shot) {
@@ -87,6 +91,12 @@ async function promptAndReference(page, press, shot) {
   assert.match(await page.locator('#lesson table').innerText(), /60/)
   assert.equal(await page.locator('#lesson #mastery').count(), 1)
   await shot('Reference')
+  const masteryLink = page.locator('#lesson a[href="#mastery"]')
+  const jump = await masteryLink.boundingBox()
+  assert.ok(jump && jump.height >= 44 && jump.y + jump.height <= page.viewportSize().height)
+  await press(masteryLink)
+  const masteryTop = await page.locator('#mastery').evaluate(node => node.getBoundingClientRect().top)
+  assert.ok(masteryTop >= -1 && masteryTop < page.viewportSize().height, 'Reference jumps to mastery')
   await press(tab(page, 'exam'))
   assert.equal(await active(page), '1')
   assert.deepEqual(await wires(page), before)

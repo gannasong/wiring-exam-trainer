@@ -83,6 +83,7 @@ fieldset{min-width:0;margin:12px 0;border:1px solid var(--edge);border-radius:8p
 .pole [data-wire].tap,.pole [data-wire].orange,.pole [data-wire].yellow,.pole [data-wire].purple,.pole .preset{stroke:var(--wire-color)}
 .legend-tap,.legend-orange,.legend-yellow,.legend-purple{color:var(--wire-color)}
 .pole .cut-length{font-size:17px;font-weight:700;stroke:var(--panel);stroke-width:4;paint-order:stroke;pointer-events:none}
+.pole .cut-length,#lesson .table,#mastery{font-variant-numeric:tabular-nums}
 .pole .jumper{stroke-dasharray:1.5 2.6;stroke-linecap:round}
 .pole .tank-name{font-size:13px;stroke-width:4}
 .pole .degree{stroke-width:3.5}
@@ -135,6 +136,8 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
 .practice-zoom{flex-wrap:nowrap;gap:4px}
 .practice-zoom button{font-weight:400}
 .practice-status{height:20px;margin:0;white-space:nowrap;text-overflow:ellipsis}
+.touch-hint{display:none}
+@media(pointer:coarse){.pointer-hint{display:none}.touch-hint{display:inline}}
 .bench-strip{justify-content:center;margin:6px 0;flex-wrap:nowrap}
 #undo-bar{position:static;display:contents}
 .bench-strip button{white-space:nowrap;font-size:.875rem}
@@ -151,6 +154,12 @@ summary{cursor:pointer;padding:10px 0;min-height:44px}
 .result-list{margin:0 0 8px;font-size:.875rem}
 .result-list p{margin:2px 0 0;color:var(--ink);text-wrap:pretty}
 #lesson figure{max-width:520px}
+#lesson figure>.buttons,#lesson figure>[data-action="lengths"]{margin-bottom:8px}
+.reference-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.reference-heading h2{margin:0}
+.reference-heading a{display:inline-flex;min-height:44px;align-items:center;padding-inline:8px;color:var(--ink);text-underline-offset:.22em}
+.reference-heading a:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:8px}
+#mastery{scroll-margin-top:12px}
 @media(max-width:760px){
   .top-bar{flex-wrap:wrap;gap:4px 8px}
   .top-bar h1{order:0;font-size:1rem}
@@ -159,7 +168,7 @@ summary{cursor:pointer;padding:10px 0;min-height:44px}
   .session-tools [data-action="blitz"]{width:auto;min-width:64px}
   .question-strip{order:3;width:100%;justify-content:center;flex-wrap:wrap;gap:4px}
   #questions{justify-content:center;gap:4px}
-  .sheet-caption{justify-content:space-between}
+  .sheet-caption{justify-content:space-between;gap:6px}
   .bench-strip{gap:4px}
   .bench-strip button{padding-inline:6px;font-size:.8125rem}
   .key-hint{display:none}
@@ -678,7 +687,8 @@ function diagram(q,a,graded=null,answer=false,interactive=false) {
   const overlay=answer&&tab==='lesson'?'<div class="buttons">'+layers.map((name,i)=>button(name,'layer',i,layer===i)).join('')+'</div>':'';
   const status=interactive&&(exam.selectedWire?'已選連線，點 × 拆線，點空白取消。':exam.selected?
     '已選 '+esc(s.nodes[exam.selected].name)+(peers.size?'。點紅圈拆線，點其他端點接線。':'。請點另一端接線。'):
-    '點兩個端點接線。放大後可滑動圖面。');
+    '<span class="pointer-hint">點兩個端點接線。放大後可滑動圖面。</span>'+
+    '<span class="touch-hint">端點太密時，先點「變壓器」等區域放大。</span>');
   const zoomMenu=interactive?'<div class="buttons practice-zoom">'+button('全圖','zoom','full',!zoom)+
     [['一次側','high'],['變壓器','coils'],['低壓','low']].map(([name,id])=>button(name,'zoom',id,zoom===id)).join('')+
     '</div><p class="muted practice-status" role="status">'+(blitz&&exam.result?'本題已交卷。':status)+'</p>':'';
@@ -819,7 +829,8 @@ function prompt(q,hidden=false) {
 }
 function renderLesson() {
   const q=questions[exam.number-1], a=canonical(q);
-  const panels='<div class="panel"><h2>'+title(q)+'</h2>'+prompt(q)+diagram(q,a,null,true)+'</div>'+
+  const panels='<div class="panel"><div class="reference-heading"><h2>'+title(q)+'</h2>'+
+    '<a href="#mastery">熟練度 ↓</a></div>'+prompt(q)+diagram(q,a,null,true)+'</div>'+
     '<div class="panel"><h2>三步推線</h2><ol class="flow">'+
     '<li><strong>一次側</strong><br>'+primaryConfigs[q.primary].label+'。'+
     primaryConfigs[q.primary].phases.map((p,i)=>'T'+(i+1)+' 接 '+p.map(x=>['A','B','C'][x]).join('–')).join('，')+'。'+(q.primary==='delta'?'一次側 Δ 接於術科場地已預接。':'')+'</li>'+

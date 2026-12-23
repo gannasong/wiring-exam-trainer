@@ -256,7 +256,8 @@ async function checkOverlap(page, touch, control) {
     const otherPoints = Array.from({ length: 201 }, (_, i) => screenPoint(other, otherLength * i / 200))
     const length = path.getTotalLength()
     for (let step = 10; step < 90; step++) {
-      const { x, y } = screenPoint(path, length * step / 100)
+      const center = screenPoint(path, length * step / 100)
+      const x = Math.floor(center.x), y = Math.floor(center.y)
       if (otherPoints.some(p => Math.hypot(p.x - x, p.y - y) < 6)) continue
       const elements = document.elementsFromPoint(x, y)
       if (elements[0]?.dataset.value === '11-21' && elements.includes(path)) return { x, y }
