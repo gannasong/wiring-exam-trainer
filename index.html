@@ -470,8 +470,8 @@ const label = (x,y,name,extra='') => '<text x="'+x+'" y="'+y+'" '+extra+'>'+esc(
 const dot = (x,y,r=2.5) => '<circle cx="'+x+'" cy="'+y+'" r="'+r+'"/>';
 const rect = (x,y,w,h) => '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'"/>';
 const ellipse = (x,y,rx,ry) => '<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'"/>';
-const path = d => '<path d="'+d+'"/>';
-const line = (x,y,a,b) => path('M'+x+' '+y+'L'+a+' '+b);
+const path = (d,extra='') => '<path d="'+d+'"'+extra+'/>';
+const line = (x,y,a,b,extra) => path('M'+x+' '+y+'L'+a+' '+b,extra);
 const sceneFor=q=>scenes[questions.indexOf(q)];
 const connection=(s,key)=>key.split('-').map(id=>s.nodes[id].name).join(' ↔ ');
 function cutout(x,y) {
@@ -506,7 +506,7 @@ function poleBase(q,s) {
     (s.apparatus.includes(p)?path('M'+(x-9)+' '+y+'v8h18v-8'):'')).join('');
   const buses=Array.from({length:4},(_,i)=>{
     const y=604+34*i;
-    return '<g'+(i>=q.lv.length?' class="unused"':'')+'>'+line(54,y,532,y)+
+    return '<g'+(i>=q.lv.length?' class="unused"':'')+'>'+line(54,y,532,y,' data-bus-rail=""')+
       label(526,y-5,busName(q,i),'text-anchor="end"')+'</g>';
   }).join('');
   return '<g class="pole-base"><path class="pole-shaft" d="M281 130V794M316 130V794"/>'+rails+
@@ -677,6 +677,11 @@ function positionCutLabels(svg,s) {
   if (!labels.length) return;
   const obstacles = [...svg.querySelectorAll('text:not(.cut-length), [data-node] > circle')]
     .filter(node=>node.textContent || node.tagName==='circle').map(node=>node.getBBox());
+  const rails = [...svg.querySelectorAll('[data-bus-rail]')].map(rail=>{
+    const {x,y,width,height}=rail.getBBox();
+    const halfStroke=parseFloat(getComputedStyle(rail).strokeWidth)/2;
+    return {left:x-halfStroke,top:y-halfStroke,right:x+width+halfStroke,bottom:y+height+halfStroke};
+  });
   const paths = new Map([...svg.querySelectorAll('[data-wire], [data-locked], [data-fixed]')]
     .map(path=>[path.dataset.wire ?? path.dataset.locked ?? path.dataset.fixed,path]));
   const samples = new Map([...paths].map(([key,path])=>{
@@ -685,6 +690,8 @@ function positionCutLabels(svg,s) {
   }));
   for (const node of labels) {
     const key=node.dataset.lengthFor, path=paths.get(key), size=node.getBBox();
+    const halo=parseFloat(getComputedStyle(node).strokeWidth)/2;
+    const padding=halo+1;
     const preferred=key==='CAD-P11'&&s.apparatus.length===2?[150,377]:
       key==='CCD-P21'&&s.apparatus.length===3?[462,365]:cutLabelPositions[key];
     const routeLength=path.getTotalLength();
@@ -698,14 +705,17 @@ function positionCutLabels(svg,s) {
     }
     const foreign=[...samples].filter(([wire])=>wire!==key).flatMap(([,points])=>points);
     const scored=candidates.map(([x,y],index)=>{
-      const box={x:x+size.x-3,y:y+size.y-3,width:size.width+6,height:size.height+6};
+      const box={x:x+size.x-padding,y:y+size.y-padding,
+        width:size.width+2*padding,height:size.height+2*padding};
+      const crossesRail=rails.some(rail=>box.x<rail.right&&box.x+box.width>rail.left&&
+        box.y<rail.bottom&&box.y+box.height>rail.top);
       const overlaps=obstacles.reduce((sum,b)=>sum+
         Math.max(0,Math.min(box.x+box.width,b.x+b.width+3)-Math.max(box.x,b.x-3))*
         Math.max(0,Math.min(box.y+box.height,b.y+b.height+3)-Math.max(box.y,b.y-3)),0);
       const outside=box.x<42||box.x+box.width>568||box.y<127||box.y+box.height>803;
       const blocked=foreign.some(p=>p.x>=box.x&&p.x<=box.x+box.width&&
         p.y>=box.y&&p.y<=box.y+box.height);
-      return {x,y,box,score:overlaps*10+(outside?10000:0)+(blocked?40:0)+index*.01};
+      return {x,y,box,score:overlaps*10+(outside||crossesRail?10000:0)+(blocked?40:0)+index*.01};
     });
     const best=scored.reduce((a,b)=>b.score<a.score?b:a);
     node.setAttribute('x',best.x);
