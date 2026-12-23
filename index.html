@@ -1172,10 +1172,7 @@ function closestWire(x,y) {
   if (ranked[1].distance-ranked[0].distance<=.5) return null;
   return ranked[0].path;
 }
-function nearbyTerminal(event,control) {
-  const svg=event.target.closest('svg.practice');
-  if (!svg) return null;
-  const x=event.clientX, y=event.clientY;
+function nearbyTerminal(svg,x,y,control) {
   const candidates=[...svg.querySelectorAll('.node-hit')].map(node=>{
     const rect=node.getBoundingClientRect();
     return {node,distance:Math.hypot(x-rect.left-rect.width/2,y-rect.top-rect.height/2)};
@@ -1187,17 +1184,22 @@ function nearbyTerminal(event,control) {
 }
 let lastTouch=null;
 document.addEventListener('pointerup',event=>{
-  lastTouch=event.pointerType==='touch'?{x:event.clientX,y:event.clientY,time:event.timeStamp}:null;
+  const svg=event.target.closest('svg.practice');
+  lastTouch=event.pointerType==='touch' && svg ?
+    {svg,x:event.clientX,y:event.clientY,time:event.timeStamp}:null;
 });
 document.addEventListener('click',event=>{
-  const target=event.target.closest('[data-action]');
-  const control=target?.classList.contains('hit-wire') && event.detail>0 ?
-    closestWire(event.clientX,event.clientY) : target;
-  const touch=event.pointerType==='touch' || (lastTouch && event.detail>0 &&
-    event.timeStamp-lastTouch.time<500 && Math.hypot(event.clientX-lastTouch.x,event.clientY-lastTouch.y)<2);
+  const svg=event.target.closest('svg.practice');
+  const touch=svg && lastTouch?.svg===svg && event.detail>0 &&
+    event.timeStamp-lastTouch.time<500 ? lastTouch:null;
   lastTouch=null;
-  const terminal=touch && !target?.matches('.node-hit') ?
-    nearbyTerminal(event,control) : null;
+  // Mobile WebKit may retarget the synthesized click to a nearby SVG control.
+  const x=touch?.x??event.clientX, y=touch?.y??event.clientY;
+  const hit=touch?document.elementFromPoint(x,y):event.target;
+  const target=hit?.closest('[data-action]');
+  const control=target?.classList.contains('hit-wire') && event.detail>0 ?
+    closestWire(x,y) : target;
+  const terminal=touch && !target?.matches('.node-hit') ? nearbyTerminal(svg,x,y,control):null;
   if (terminal || control) activate(terminal || control,event);
   else if (exam.selectedWire&&event.target.closest('#practice-scroll')) {
     activate({dataset:{action:'cancel-wire'}});
